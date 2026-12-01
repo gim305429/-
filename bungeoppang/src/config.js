@@ -16,3 +16,8 @@ export const PEER_OPTIONS = {
 
 // 같은 서버를 쓰는 다른 게임과 방 이름이 겹치지 않게 붙이는 접두사
 export const ROOM_PREFIX = 'bungeoppang-duel-v1-';
+
+// (선택) 릴레이(TURN) 서버: 와이파이가 기기끼리 직접 연결을 막아도 되게 해 줘요.
+// Metered(https://www.metered.ca) 무료 계정을 만들고 TURN 앱 이름과 API 키를 넣으면 돼요 (월 20GB 무료).
+// 예: 'https://내앱이름.metered.live/api/v1/turn/credentials?apiKey=내API키'
+export const TURN_CREDENTIALS_URL = '';

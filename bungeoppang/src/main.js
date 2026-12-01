@@ -675,7 +675,7 @@ function onGuestData(d) {
   else if (d.t === 'full') { leaveToMenu('방이 이미 꽉 찼어요 (2명까지)'); }
 }
 
-let lastRecv = 0;
+let lastRecv = 0, netStage = '';
 function onLinkLost() {
   if (role === 'guest') return leaveToMenu('방장과 연결이 끊겼어요');
   if (!opp.on) return;
@@ -696,7 +696,9 @@ function startHost() {
 }
 function startGuest(code) {
   role = 'guest'; opp.on = false; opp.name = '방장'; roomCode = code;
+  netStage = '';
   link = createLink('guest', code, PEER_OPTIONS);
+  link.on('stage', t => { netStage = t; updateLobby(); });
   showScreen('lobby'); phase = 'lobby'; updateLobby();
   $('lobbyMsg').textContent = `${code}번 방에 연결하는 중…`;
   link.on('peer', () => { lastRecv = performance.now(); link.send({ t: 'hello', n: me.name }); sfx.beep(); updateLobby(); });
@@ -926,7 +928,7 @@ function updateLobby() {
     $('bReady').disabled = !connected || !modelsReady;
     $('bReady').textContent = me.ready ? '준비 완료! (취소)' : '준비';
     $('bReady').classList.toggle('on', me.ready);
-    $('lobbyMsg').textContent = !connected ? (role === 'host' ? (roomCode ? '친구에게 방 코드나 초대 링크를 보내 주세요' : '방을 만드는 중…') : `${roomCode}번 방에 연결하는 중…`)
+    $('lobbyMsg').textContent = !connected ? (role === 'host' ? (roomCode ? '친구에게 방 코드를 알려 주세요. 상대가 들어올 때까지 이 화면을 켜 두세요 (다른 앱으로 가면 방이 닫힐 수 있어요)' : '방을 만드는 중…') : `${roomCode}번 방 · ${netStage || '연결하는 중…'}`)
       : !modelsReady ? '캐릭터 불러오는 중…' : (me.ready && !opp.ready ? '상대가 준비하길 기다리는 중…' : '둘 다 준비하면 시작해요');
   }
   if (phase === 'end') renderResult();
