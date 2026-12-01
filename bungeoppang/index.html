@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 26%22%3E%3Cpath d=%22M4 13C4 5 14 2 22 5c4 1 6 4 7 6l8-7q-4 9 0 18l-8-7c-1 2-3 5-7 6C14 24 4 21 4 13z%22 fill=%22%23e3a84c%22 stroke=%22%236b3d14%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<title>붕어빵 대결 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="gl" aria-label="붕어빵 가게 3D 화면"></canvas>
+<div id="labels"></div>
+
+<!-- 상단: 매출과 남은 시간 -->
+<div id="hud" hidden>
+  <div class="card me"><b id="hMeName">나</b><span id="hMeMoney">0원</span></div>
+  <div class="timer" id="hTime">3:00</div>
+  <div class="card opp"><b id="hOppName">상대</b><span id="hOppMoney">0원</span></div>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+<div id="count" hidden></div>
+
+<!-- 하단: 조작 버튼 -->
+<div id="controls" hidden>
+  <div class="tray" title="보온통: 다 구운 붕어빵">
+    <div class="cnt"><svg viewBox="0 0 40 26"><use href="#fish"/><circle cx="17" cy="13.5" r="3.6" fill="#5a1d1a"/></svg><span>팥</span><b id="cPat">0</b></div>
+    <div class="cnt"><svg viewBox="0 0 40 26"><use href="#fish"/><circle cx="17" cy="13.5" r="3.6" fill="#ffd23f"/></svg><span>슈</span><b id="cCho">0</b></div>
+  </div>
+  <button class="tool bag" data-act="bag" aria-label="봉투로 꺼내기 (S)">
+    <svg viewBox="0 0 48 48"><path d="M10 14h28l-3 28H13z" fill="#d9b37a" stroke="#8a5a2a" stroke-width="2"/><path d="M17 14c0-6 14-6 14 0" fill="none" stroke="#8a5a2a" stroke-width="2.5"/><g transform="translate(12 22) scale(.6)"><use href="#fishLine"/></g></svg>
+    <span>꺼내기</span><kbd>S</kbd>
+  </button>
+  <div class="rot">
+    <button class="arrow" data-act="L" aria-label="원판 왼쪽으로 (A)">◀<kbd>A</kbd></button>
+    <button class="arrow" data-act="R" aria-label="원판 오른쪽으로 (D)">▶<kbd>D</kbd></button>
+  </div>
+  <div class="tools">
+    <button class="tool" data-act="pole" aria-label="장대 (Q)">
+      <svg viewBox="0 0 48 48"><path d="M33 42L17 14" stroke="#8a5526" stroke-width="5" stroke-linecap="round"/><path d="M17 14a6 6 0 1 0-10 2" fill="none" stroke="#8b8f96" stroke-width="4" stroke-linecap="round"/></svg>
+      <span>장대</span><kbd>Q</kbd></button>
+    <button class="tool" data-act="batter" aria-label="반죽 (W)">
+      <svg viewBox="0 0 48 48"><path d="M12 14h22l3 28H9z" fill="#cfd5db"/><ellipse cx="23" cy="14" rx="11" ry="3.5" fill="#f4e4b5"/><path d="M12 14l-6-4 4 9z" fill="#cfd5db"/><path d="M36 20a7 7 0 0 1 0 14" fill="none" stroke="#9aa2aa" stroke-width="3"/></svg>
+      <span>반죽</span><kbd>W</kbd></button>
+    <button class="tool" data-act="cho" aria-label="슈크림 (E)">
+      <svg viewBox="0 0 48 48"><path d="M21 4h6l2 9H19z" fill="#e9a400"/><rect x="15" y="13" width="18" height="30" rx="4" fill="#ffd23f"/><rect x="15" y="15" width="18" height="4" fill="#fff"/><circle cx="24" cy="31" r="5" fill="#fff"/><circle cx="24" cy="31" r="2.5" fill="#ffd23f"/></svg>
+      <span>슈크림</span><kbd>E</kbd></button>
+    <button class="tool" data-act="pat" aria-label="팥 (R)">
+      <svg viewBox="0 0 48 48"><path d="M21 4h6l2 9H19z" fill="#3a100e"/><rect x="15" y="13" width="18" height="30" rx="4" fill="#6b2420"/><rect x="15" y="15" width="18" height="4" fill="#fff"/><circle cx="24" cy="31" r="5" fill="#fff"/><circle cx="24" cy="31" r="2.5" fill="#6b2420"/></svg>
+      <span>팥</span><kbd>R</kbd></button>
+  </div>
+</div>
+
+<!-- 메뉴 -->
+<section id="menu" class="screen">
+  <div class="panel">
+    <div class="logo"><svg viewBox="0 0 40 26"><use href="#fish"/><circle cx="17" cy="13.5" r="3.6" fill="#5a1d1a"/></svg></div>
+    <h1>붕어빵 대결</h1>
+    <p class="sub">3분 동안 붕어빵을 구워 손님에게 더 많이 판 사람이 이겨요</p>
+    <label class="field">내 이름<input id="name" maxlength="10" autocomplete="nickname" placeholder="이름"></label>
+    <button id="bHost" class="big">방 만들기</button>
+    <div class="join">
+      <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="방 코드 4자리" aria-label="방 코드">
+      <button id="bJoin">참가</button>
+    </div>
+    <button id="bSolo" class="ghost">혼자 연습 (컴퓨터와 대결)</button>
+    <p id="menuErr" class="err" role="alert"></p>
+    <p id="load" class="load">캐릭터 불러오는 중…</p>
+    <details>
+      <summary>게임 방법</summary>
+      <ol>
+        <li>틀을 탭하면 앞(작업 위치)으로 와요. 원판은 옆으로 끌어서 돌려도 돼요.</li>
+        <li><b>장대</b>로 열기 → <b>반죽</b> → <b>슈크림/팥</b> → <b>반죽</b> → <b>장대</b>로 닫기</li>
+        <li>불은 아랫면만 익혀요. 틀 위 막대가 차면 <b>장대</b>로 뒤집어요. 앞에 있는 틀을 탭해도 장대예요.</li>
+        <li>양면이 노릇하면 <b>꺼내기</b>로 보온통에. 너무 오래 두면 새까맣게 타요.</li>
+        <li>길 가운데 손님을 탭하면 판매! 상대보다 먼저 줘야 해요. 빨리 주면 팁.</li>
+      </ol>
+      <p class="keys">키보드: A·D 회전 · Q 장대 · W 반죽 · E 슈크림 · R 팥 · S 꺼내기 · F 판매</p>
+    </details>
+  </div>
+</section>
+
+<!-- 대기실 -->
+<section id="lobby" class="screen" hidden>
+  <div class="panel">
+    <h2>대기실</h2>
+    <div class="codebox"><span>방 코드</span><b id="lCode">····</b></div>
+    <button id="bCopy" class="ghost small">초대 링크 복사</button>
+    <ul id="lPlayers"></ul>
+    <p id="lobbyMsg" class="sub"></p>
+    <button id="bReady" class="big" disabled>준비</button>
+    <button id="bLeave" class="ghost">나가기</button>
+  </div>
+</section>
+
+<!-- 결과 -->
+<section id="result" class="screen" hidden>
+  <div class="panel">
+    <h2 id="rTitle"></h2>
+    <div id="rStats"></div>
+    <p id="rMsg" class="sub"></p>
+    <button id="bAgain" class="big">다시 하기</button>
+    <button id="bLeave2" class="ghost">나가기</button>
+  </div>
+</section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="fish"><path d="M4 13C4 5 14 2 22 5c4 1 6 4 7 6l8-7q-4 9 0 18l-8-7c-1 2-3 5-7 6C14 24 4 21 4 13z" fill="#e3a84c" stroke="#6b3d14" stroke-width="1.6"/><circle cx="9.5" cy="11.5" r="1.4" fill="#3a2210"/></g>
+    <g id="fishLine"><path d="M4 13C4 5 14 2 22 5c4 1 6 4 7 6l8-7q-4 9 0 18l-8-7c-1 2-3 5-7 6C14 24 4 21 4 13z" fill="none" stroke="#8a5a2a" stroke-width="2.4"/></g>
+  </defs>
+</svg>
+
+<script src="lib/peerjs.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -98,3 +98,33 @@
 - `meadow/js/sim.js` 전투·몬스터·보스·기믹·봇 · `meadow/js/run.js` 판 진행·멀티 동기화·카메라
 - `meadow/js/core.js` 공용 상태·저장·효과 · `meadow/js/net.js` 방 코드 연결 · `meadow/js/ui.js` 화면과 입력
 - `meadow/lib/three.module.min.js` three.js r160 · `meadow/assets/manifest.json` 그래픽 교체용 목록
+
+
+---
+
+# 붕어빵 대결 3D (`bungeoppang/`)
+
+겨울밤 거리에서 마주 보는 두 붕어빵 가게. 3분 동안 붕어빵을 구워 손님에게 더 많이 판 사람이 이기는 2인 대결 게임입니다.
+
+- 주소: `https://gim305429.github.io/-/bungeoppang/` (GitHub Pages가 켜져 있을 때)
+- **멀티플레이**: 한 기기에 한 명. `방 만들기` → 4자리 방 코드나 초대 링크(`?room=코드`)를 보내고, 둘 다 준비하면 시작해요. 방장 브라우저가 손님·시간·판매 판정을 맡아요(PeerJS·WebRTC)
+- **혼자 연습**: 컴퓨터(로봇 사장님)와 대결
+- 회전 원판 위 무쇠 틀 8개: 장대로 열기 → 반죽 → 슈크림/팥 → 반죽 → 장대로 닫기 → 뒤집기 → 꺼내기. 너무 오래 두면 타요
+- 손님은 3D 캐릭터(KayKit·Quaternius, CC0)가 걸어와서 주문해요. 같은 손님은 먼저 준 사람이 가져가요
+- PC(키보드·마우스)와 휴대폰(터치) 모두 지원
+
+## 조작 (PC)
+
+| 키 | 동작 |
+|---|---|
+| A · D | 원판 회전 |
+| Q · W · E · R | 장대 · 반죽 · 슈크림 · 팥 |
+| S / Space | 꺼내기 |
+| F | 주문을 맞출 수 있는 손님에게 판매 |
+| 마우스 | 틀 클릭(앞으로 회전 / 앞 틀이면 장대), 원판 끌어서 회전, 손님 클릭해서 판매 |
+
+## 파일
+
+- `bungeoppang/src/main.js` 3D 장면·규칙·손님·컴퓨터 상대·동기화 · `bungeoppang/src/net.js` 방 코드 연결 · `bungeoppang/src/config.js` PeerJS·TURN 설정
+- `bungeoppang/models/` 손님·가게 주인 3D 캐릭터 (출처는 `models/CREDITS.md`)
+- `bungeoppang/lib/` three.js r160 · GLTFLoader · PeerJS 1.5.4
