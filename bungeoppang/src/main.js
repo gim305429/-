@@ -1,6 +1,6 @@
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import * as THREE from '../lib/three.module.min.js';
+import { GLTFLoader } from '../lib/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from '../lib/addons/utils/SkeletonUtils.js';
 import { createLink } from './net.js';
 import { PEER_OPTIONS } from './config.js';
 import { sfx, audioInit } from './audio.js';
