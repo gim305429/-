@@ -23,6 +23,8 @@
 </div>
 
 <div id="toast" aria-live="polite"></div>
+<div id="hitfx"><i class="ice"></i><i class="flame"></i><i class="fog"></i></div>
+<div id="banner" hidden><b></b><span></span></div>
 <div id="count" hidden></div>
 <div id="impact" hidden><div class="burst"></div><div class="conf"></div><b class="g"></b><span class="n"></span></div>
 
@@ -35,6 +37,10 @@
   <button class="tool bag" data-act="bag" aria-label="봉투로 꺼내기 (S)">
     <svg viewBox="0 0 48 48"><path d="M10 14h28l-3 28H13z" fill="#d9b37a" stroke="#8a5a2a" stroke-width="2"/><path d="M17 14c0-6 14-6 14 0" fill="none" stroke="#8a5a2a" stroke-width="2.5"/><g transform="translate(12 22) scale(.6)"><use href="#fishLine"/></g></svg>
     <span>꺼내기</span><kbd>S</kbd>
+  </button>
+  <button class="tool item" id="itemBtn" data-act="item" aria-label="아이템 사용 (G)">
+    <span class="gauge"><svg viewBox="0 0 48 48"></svg></span>
+    <span class="lbl">아이템 0/5</span><kbd>G</kbd>
   </button>
   <div class="rot">
     <button class="arrow" data-act="L" aria-label="원판 왼쪽으로 (A)">◀<kbd>A</kbd></button>
@@ -79,9 +85,11 @@
         <li>불은 아랫면만 익혀요. 틀 위 막대가 차면 <b>장대</b>로 뒤집어요. 앞에 있는 틀을 탭해도 장대예요.</li>
         <li>양면이 노릇하면 <b>꺼내기</b>로 보온통에. 너무 오래 두면 새까맣게 타요.</li>
         <li>길 가운데 손님을 탭하면 판매! 상대보다 먼저 줘야 해요. 빨리 주면 팁.</li>
+        <li>왕관 쓴 <b>VIP</b>는 많이 사고 1.5배로 내요. <b>급해요!</b> 손님은 금방 가지만 500원을 더 줘요. 마지막 30초는 <b>러시 타임</b>!</li>
+        <li>붕어빵 5개를 팔 때마다 <b>방해 아이템</b>: 꽁꽁 얼리기 · 불 폭주 · 연막탄으로 상대를 방해해요.</li>
       </ol>
       <p class="mode-help"><b>붕어빵 대전</b>: 기사·마법 파우더로 구우면 FFF~SSS 등급(18단계)이 랜덤으로 붙어요(황금으로 구우면 25% 확률로 한 등급 업). 시간이 끝나면 만든 붕어빵끼리 패싸움! S급 이상은 특수 능력이 생겨요.</p>
-      <p class="keys">키보드: A·D 회전 · Q 장대 · W 반죽 · E 슈크림 · R 팥 · S 꺼내기 · F 판매</p>
+      <p class="keys">키보드: A·D 회전 · Q 장대 · W 반죽 · E 슈크림 · R 팥 · S 꺼내기 · F 판매 · G 아이템</p>
     </details>
   </div>
 </section>

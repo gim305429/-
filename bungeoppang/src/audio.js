@@ -46,6 +46,12 @@ export const sfx = {
   beep: () => tone(660, 0.1, 'sine', 0.12),
   go: () => tone(990, 0.35, 'triangle', 0.15),
   fan: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.12), i * 120)),
+  // 방해 아이템 · 러시 타임
+  itemGet: () => [880, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.1), i * 70)),
+  freeze: () => { tone(2200, 0.25, 'sine', 0.06, 900); noise(0.35, 0.08, 5000); },
+  fire: () => { noise(0.7, 0.14, 300); tone(140, 0.5, 'sawtooth', 0.06, 280); },
+  smoke: () => { noise(0.6, 0.1, 600); tone(200, 0.3, 'sine', 0.05, 90); },
+  rush: () => [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'square', 0.06), i * 90)),
   // 붕어빵 대전
   hit: (crit) => { noise(0.06, crit ? 0.1 : 0.05, 1800); tone(crit ? 220 : 300, 0.06, 'square', 0.04, 120); },
   zap: () => tone(900, 0.08, 'sine', 0.04, 1600),

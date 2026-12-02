@@ -146,9 +146,9 @@ function buildMachine() {
   const group = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.26, 0.14, 44), MAT.steelDark); base.position.y = 0.07; group.add(base);
   const well = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.02, 32), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); well.position.y = 0.15; group.add(well);
-  const flames = [];
+  const flames = [], flameM = MAT.flame.clone();
   for (let k = 0; k < 14; k++) {
-    const a = k / 14 * TAU, f = new THREE.Mesh(G.flame, MAT.flame);
+    const a = k / 14 * TAU, f = new THREE.Mesh(G.flame, flameM);
     f.position.set(Math.sin(a) * 0.32, 0.2, Math.cos(a) * 0.32); group.add(f); flames.push(f);
   }
   const glow = new THREE.PointLight(0x5aa0ff, 1.4, 2.2, 1.5); glow.position.y = 0.35; group.add(glow);
@@ -164,7 +164,10 @@ function buildMachine() {
   }
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(MS + 0.11, MS + 0.11), MAT.frame);
   frame.rotation.x = -Math.PI / 2; frame.position.set(0, 0.152, RING); group.add(frame);
-  return { group, turn, molds, flames, glow, frame, rot: 0 };
+  // 꽁꽁 얼리기에 맞으면 씌워지는 얼음 덮개
+  const ice = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.34, 0.46, 36), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1, emissive: 0x2a6a8a, emissiveIntensity: 0.5, depthWrite: false }));
+  ice.position.y = 0.38; ice.visible = false; group.add(ice);
+  return { group, turn, molds, flames, flameM, glow, frame, ice, rot: 0 };
 }
 
 /* =========================================================
@@ -371,7 +374,14 @@ class CustVis {
     // 주문 말풍선
     const b = document.createElement('div'); b.className = 'bub';
     const items = []; for (let k = 0; k < d.o.pat; k++) items.push('pat'); for (let k = 0; k < d.o.cho; k++) items.push('cho');
-    b.innerHTML = `<div class="ord${items.length < 3 ? ' one' : ''}">${items.map(fishSvg).join('')}</div><div class="pat"><i></i></div><div class="tag">탭해서 판매</div>`;
+    const kind = d.kind | 0;
+    if (kind) b.classList.add(kind === 1 ? 'vip' : 'hurry');
+    b.innerHTML = (kind ? `<div class="kind">${kind === 1 ? 'VIP' : '급해요!'}</div>` : '') +
+      `<div class="ord${items.length < 3 ? ' one' : ''}">${items.map(fishSvg).join('')}</div><div class="pat"><i></i></div><div class="tag">탭해서 판매</div>`;
+    if (kind === 1) {   // VIP 손님 머리 위 왕관
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.13, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xffc531, metalness: 0.8, roughness: 0.3, emissive: 0x553300, side: THREE.DoubleSide }));
+      crown.position.y = 1.52; this.root.add(crown);
+    }
     b.addEventListener('pointerdown', e => { e.stopPropagation(); audioInit(); sellLocal(this.id); });
     $('labels').appendChild(b); this.bub = b; this.bar = b.querySelector('.pat i');
   }
@@ -452,8 +462,20 @@ const myTeam = () => (role === 'guest' ? 1 : 0);
 const FILL = { pat: ['팥', '기사 파우더'], cho: ['슈크림', '마법 파우더'] };
 const fillName = k => FILL[k][cfg.battle ? 1 : 0];
 
+// 방해 아이템 (장사 대결): 붕어빵을 ITEM_EVERY개 팔 때마다 하나
+const ITEM_EVERY = 5;
+const ITEMS = {
+  freeze: { name: '꽁꽁 얼리기', dur: 3.5, hit: '꽁꽁! 3.5초 동안 못 움직여요' },
+  fire: { name: '불 폭주', dur: 6, hit: '불 폭주! 6초 동안 2.5배 빨리 익어요' },
+  smoke: { name: '연막탄', dur: 5, hit: '연막! 5초 동안 앞이 안 보여요' }
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+const oppEff = { freeze: 0, fire: 0, smoke: 0 };   // 내가 상대에게 건 효과 (상대 가게 연출용)
+let rushShown = false;
+
 const newMold = () => ({ st: 'closed', layers: 0, fill: null, a: 0, b: 0, down: 0, burnS: 0 });
-const newPlayer = () => ({ molds: Array.from({ length: N }, newMold), rot: 0, target: 0, drag: false, inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, pending: null });
+const newPlayer = () => ({ molds: Array.from({ length: N }, newMold), rot: 0, target: 0, drag: false, inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, pending: null,
+  fx: { freeze: 0, fire: 0, smoke: 0 }, gauge: 0, item: null });
 const me = Object.assign({ name: '', ready: false }, newPlayer());
 const opp = { name: '상대', ready: false, on: false, money: 0, sold: 0, gold: 0, burnt: 0, rot: 0, ml: 'cccccccc', bn: 0, bg: -1, ro: '' };
 const resetMe = () => Object.assign(me, newPlayer());
@@ -491,6 +513,8 @@ function rotStep(dir) { me.target = Math.round(me.target) + dir; sfx.tick(); }
 
 function act(k) {
   if (phase !== 'play') return;
+  if (me.fx.freeze > 0) { say('꽁꽁 얼었어요! 잠깐만요', 'warn'); sfx.err(); return; }
+  if (k === 'item') return useItem();
   if (k === 'L') return rotStep(1);
   if (k === 'R') return rotStep(-1);
   if (k === 'serve') {
@@ -597,13 +621,53 @@ function oppFx(d) {
 
 /* ---------- 판매 ---------- */
 const canServe = (inv, c) => c.st === 'wait' && inv.pat >= c.o.pat && inv.cho >= c.o.cho;
-function hostServe(by, c) { c.st = 'srv'; c.by = by; c.t = 0; return { n: c.n, tip: c.pr > 0.6 ? 500 : 0 }; }
+// kind: 0 보통, 1 VIP(많이 사고 1.5배 + 큰 팁), 2 급한 손님(빨리 가지만 +500원)
+function hostServe(by, c) {
+  c.st = 'srv'; c.by = by; c.t = 0;
+  const kind = c.kind | 0;
+  const pay = Math.round(c.n * PRICE * (kind === 1 ? 1.5 : 1)) + (kind === 2 ? 500 : 0);
+  const tip = c.pr > 0.6 ? (kind === 1 ? 1500 : 500) : 0;
+  return { n: c.n, pay, tip, kind };
+}
 function reward(r, id) {
-  const g = r.n * PRICE + r.tip; me.money += g; me.sold += r.n; sfx.cash();
-  floatAt(id, '+' + won(g) + (r.tip ? ' 팁!' : ''), '');
+  const g = r.pay + r.tip; me.money += g; me.sold += r.n; sfx.cash();
+  floatAt(id, '+' + won(g) + (r.kind === 1 ? ' VIP!' : r.kind === 2 ? ' 빨라요!' : r.tip ? ' 팁!' : ''), '');
+  if (!cfg.battle) chargeItem(r.n);
+}
+
+/* ---------- 방해 아이템 ---------- */
+function chargeItem(n) {
+  if (me.item) return;                       // 들고 있는 아이템을 먼저 써야 다시 모여요
+  me.gauge += n;
+  if (me.gauge >= ITEM_EVERY) {
+    me.gauge = 0; me.item = ITEM_KEYS[Math.random() * ITEM_KEYS.length | 0];
+    say(`아이템 획득: ${ITEMS[me.item].name}!`, 'good'); sfx.itemGet();
+  }
+}
+function useItem() {
+  if (cfg.battle || !me.item) return;
+  const k = me.item; me.item = null;
+  oppEff[k] = ITEMS[k].dur;
+  if (role === 'solo') botHit(k); else if (link) link.send({ t: 'item', k });
+  say(`${opp.name}님에게 ${ITEMS[k].name}!`, 'good'); sfx[k]();
+}
+function hitBy(k) {
+  if (!ITEMS[k] || phase !== 'play' || cfg.battle) return;
+  me.fx[k] = ITEMS[k].dur;
+  if (k === 'freeze') { drag = null; me.drag = false; me.target = Math.round(me.rot); }
+  banner(`${opp.name}님의 ${ITEMS[k].name}!`, ITEMS[k].hit, k);
+  sfx[k]();
+}
+let bannerT = 0;
+function banner(title, sub, cls) {
+  const el = $('banner'); el.hidden = false; el.className = cls || '';
+  el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub || '';
+  void el.offsetWidth; el.classList.add('play');
+  clearTimeout(bannerT); bannerT = setTimeout(() => { el.hidden = true; }, 1900);
 }
 function sellLocal(id) {
   if (phase !== 'play') return;
+  if (me.fx.freeze > 0) { say('꽁꽁 얼었어요! 잠깐만요', 'warn'); sfx.err(); return; }
   const c = custs.find(c => c.id === id); if (!c) return;
   if (c.st === 'walk') return say('아직 오는 중이에요', 'warn');
   if (c.st !== 'wait') return;
@@ -624,7 +688,7 @@ function sellLocal(id) {
 function resolvePending(d) {
   const p = me.pending; if (!p || p.id !== d.c) return;
   me.pending = null;
-  if (d.ok) reward({ n: d.n | 0, tip: d.tip | 0 }, d.c);
+  if (d.ok) reward({ n: d.n | 0, pay: typeof d.pay === 'number' ? d.pay | 0 : (d.n | 0) * PRICE, tip: d.tip | 0, kind: clamp(d.kind | 0, 0, 2) }, d.c);
   else { me.inv.pat += p.o.pat; me.inv.cho += p.o.cho; say('한발 늦었어요! 상대가 먼저 팔았어요', 'bad'); sfx.lose(); }
 }
 function oppSale(id) { vendorCheer(); floatAt(id, opp.name + ' 판매', 'opp'); }
@@ -634,17 +698,22 @@ function spawnCustomer() {
   const busy = new Set(custs.filter(c => c.st === 'walk' || c.st === 'wait').map(c => c.slot));
   const free = [...Array(SLOTS).keys()].filter(i => !busy.has(i)); if (!free.length) return;
   const slot = free[Math.random() * free.length | 0], side = Math.random() < 0.5 ? -1 : 1;
-  const r = Math.random(), n = r < 0.3 ? 1 : r < 0.65 ? 2 : r < 0.9 ? 3 : 4, o = { pat: 0, cho: 0 };
+  const kr = Math.random(), kind = kr < 0.1 ? 1 : kr < (tl <= 30 ? 0.4 : 0.25) ? 2 : 0;   // VIP 10%, 급한 손님 15% (러시 타임엔 30%)
+  const r = Math.random(), o = { pat: 0, cho: 0 };
+  const n = kind === 1 ? 4 + (Math.random() * 3 | 0) : kind === 2 ? 1 + (Math.random() * 2 | 0) : r < 0.3 ? 1 : r < 0.65 ? 2 : r < 0.9 ? 3 : 4;
   for (let k = 0; k < n; k++) o[Math.random() < 0.5 ? 'pat' : 'cho']++;
   const model = Math.random() < 0.18 ? 5 : Math.random() * 5 | 0;
-  const walkT = Math.abs(side * EDGE - (slot - 1.5) * HOST_SPACING) / (WALK * custMul()), max = (28 + n * 4) / custMul();
-  custs.push({ id: nextId++, slot, side, model, o, n, st: 'walk', t: 0, walkT, pat: max, max, pr: 1, by: -1 });
+  const pat = kind === 1 ? 42 + n * 4 : kind === 2 ? 13 + n * 3 : 28 + n * 4;
+  const walkT = Math.abs(side * EDGE - (slot - 1.5) * HOST_SPACING) / (WALK * custMul()), max = pat / custMul();
+  custs.push({ id: nextId++, slot, side, model, o, n, kind, st: 'walk', t: 0, walkT, pat: max, max, pr: 1, by: -1 });
 }
 
 /* ---------- 컴퓨터 상대 (혼자 연습) ---------- */
-const newBot = () => ({ inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
+const newBot = () => ({ inv: { pat: 0, cho: 0 }, buns: [], gauge: 0, item: null, useT: 0, stun: 0, money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
 function botUpdate(dt) {
   const b = bot; if (!b || phase !== 'play') return;
+  if (b.item) { b.useT -= dt; if (b.useT <= 0) { const k = b.item; b.item = null; hitBy(k); } }
+  if (b.stun > 0) { b.stun -= dt; Object.assign(opp, { money: b.money, sold: b.sold, burnt: b.burnt }); return; }
   b.make -= dt;
   if (b.make <= 0) {
     b.make = rnd(5.2, 8) / cookMul();
@@ -668,7 +737,8 @@ function botUpdate(dt) {
     if (ok.length && Math.random() < 0.55) {
       const c = ok[Math.random() * ok.length | 0];
       b.inv.pat -= c.o.pat; b.inv.cho -= c.o.cho;
-      const r = hostServe(1, c); b.money += r.n * PRICE + r.tip; b.sold += r.n; oppSale(c.id);
+      const r = hostServe(1, c); b.money += r.pay + r.tip; b.sold += r.n; oppSale(c.id);
+      if (!b.item) { b.gauge += r.n; if (b.gauge >= ITEM_EVERY) { b.gauge = 0; b.item = ITEM_KEYS[Math.random() * ITEM_KEYS.length | 0]; b.useT = rnd(2, 8); } }
     }
   }
   b.spin -= dt; if (b.spin <= 0) { b.spin = rnd(0.8, 2); opp.rot = Math.round(opp.rot) + 1; }
@@ -676,11 +746,20 @@ function botUpdate(dt) {
   Object.assign(opp, { money: b.money, sold: b.sold, gold: b.gold, burnt: b.burnt, ml: b.ml, bn: b.buns.length, bg: bestGrade(b) });
 }
 
+// 내가 로봇에게 아이템을 쓰면
+function botHit(k) {
+  const b = bot; if (!b) return;
+  if (k === 'freeze') b.stun = ITEMS.freeze.dur;
+  else if (k === 'fire') { const t = b.inv.pat >= b.inv.cho ? 'pat' : 'cho'; if (b.inv[t] > 0) { b.inv[t]--; b.burnt++; } b.make += 2; }
+  else if (k === 'smoke') b.think += ITEMS.smoke.dur;
+}
+
 /* ---------- 단계 전환 ---------- */
 function enterPhase(p) {
   const prev = phase; phase = p;
   if (p === 'count') {
     resetMe(); me.ready = false; oppLeft = false; disposeBattle(); bres = null; battleInit = null; pendingBt = null;
+    for (const k of ITEM_KEYS) oppEff[k] = 0; rushShown = false;
     Object.assign(opp, { money: 0, sold: 0, gold: 0, burnt: 0, bn: 0, bg: -1, ro: '' });
     if (isAuth()) { custs = []; tl = DUR; cd = 3; spawnT = 3.5; if (role !== 'solo') opp.ready = false; if (role === 'solo') bot = newBot(); }
     lastCount = 4; applyModeUI();
@@ -723,7 +802,7 @@ function netSend() {
       rd: [me.ready, opp.ready], hn: me.name, me: summary(me),
       md: [cfg.battle ? 1 : 0, cfg.fastCust ? 1 : 0, cfg.fastCook ? 1 : 0, cfg.shake ? 1 : 0],
       bt: (phase === 'battle' || phase === 'end') ? battleInit : null, br: phase === 'end' ? bres : null,
-      cs: custs.map(c => [c.id, c.slot, c.model, c.side, c.o.pat, c.o.cho, c.st, c.by, Math.round(c.pr * 100)])
+      cs: custs.map(c => [c.id, c.slot, c.model, c.side, c.o.pat, c.o.cho, c.st, c.by, Math.round(c.pr * 100), c.kind | 0])
     });
   } else if (role === 'guest') {
     link.send({ t: 'st', n: me.name, rd: me.ready, me: summary(me) });
@@ -739,9 +818,10 @@ function onHostData(d) {
   } else if (d.t === 'srv') {
     const c = custs.find(c => c.id === d.c);
     if (phase === 'play' && c && c.st === 'wait') {
-      const r = hostServe(1, c); link.send({ t: 'srvR', c: c.id, ok: 1, n: r.n, tip: r.tip }); oppSale(c.id);
+      const r = hostServe(1, c); link.send({ t: 'srvR', c: c.id, ok: 1, n: r.n, pay: r.pay, tip: r.tip, kind: r.kind }); oppSale(c.id);
     } else link.send({ t: 'srvR', c: d.c, ok: 0 });
   } else if (d.t === 'fx') oppFx(d);
+  else if (d.t === 'item') hitBy(String(d.k));
 }
 const ST = new Set(['walk', 'wait', 'srv', 'gone', 'bye']);
 function onGuestData(d) {
@@ -764,7 +844,7 @@ function onGuestData(d) {
     const prev = new Map(custs.map(c => [c.id, c]));
     custs = (Array.isArray(d.cs) ? d.cs : []).filter(a => Array.isArray(a) && ST.has(a[6])).map(a => {
       const c = { id: a[0] | 0, slot: clamp(a[1] | 0, 0, SLOTS - 1), model: clamp(a[2] | 0, 0, MODEL_FILES.length - 1), side: a[3] < 0 ? -1 : 1,
-        o: { pat: clamp(a[4] | 0, 0, 9), cho: clamp(a[5] | 0, 0, 9) }, st: a[6], by: a[7] | 0, pr: clamp((+a[8] || 0) / 100, 0, 1) };
+        o: { pat: clamp(a[4] | 0, 0, 9), cho: clamp(a[5] | 0, 0, 9) }, st: a[6], by: a[7] | 0, pr: clamp((+a[8] || 0) / 100, 0, 1), kind: clamp(a[9] | 0, 0, 2) };
       c.n = c.o.pat + c.o.cho;
       const p = prev.get(c.id);
       if (c.st === 'srv' && c.by === 0 && (!p || p.st !== 'srv')) oppSale(c.id);
@@ -776,6 +856,7 @@ function onGuestData(d) {
     updateLobby();
   } else if (d.t === 'srvR') resolvePending(d);
   else if (d.t === 'fx') oppFx(d);
+  else if (d.t === 'item') hitBy(String(d.k));
   else if (d.t === 'full') { leaveToMenu('방이 이미 꽉 찼어요 (2명까지)'); }
 }
 
@@ -832,7 +913,7 @@ function authUpdate(dt) {
   if (phase === 'count') { cd -= dt; if (cd <= 0) { cd = 0; enterPhase('play'); } }
   else if (phase === 'play') {
     tl -= dt;
-    spawnT -= dt; if (!cfg.battle && spawnT <= 0) { spawnCustomer(); spawnT = (tl < 60 ? rnd(2.2, 4.5) : rnd(2.8, 6)) / custMul(); }
+    spawnT -= dt; if (!cfg.battle && spawnT <= 0) { spawnCustomer(); spawnT = (tl <= 30 ? rnd(1.2, 2.3) : tl < 60 ? rnd(2.2, 4.5) : rnd(2.8, 6)) / custMul(); }
     if (tl <= 0) { tl = 0; enterPhase(cfg.battle ? 'battle' : 'end'); }
   } else if (phase === 'battle' && battle && battle.sim.done) {
     battleEndT += dt;
@@ -858,7 +939,8 @@ function guestUpdate(dt) {
 const _v = new THREE.Vector3();
 function updateMe(dt) {
   if (phase !== 'play') return;
-  const h = dt * cookMul();
+  for (const k of ITEM_KEYS) { if (me.fx[k] > 0) me.fx[k] = Math.max(0, me.fx[k] - dt); if (oppEff[k] > 0) oppEff[k] = Math.max(0, oppEff[k] - dt); }
+  const h = dt * cookMul() * (me.fx.fire > 0 ? 2.5 : 1);
   me.molds.forEach((m, i) => {
     if (m.st === 'open' && m.layers >= 1) m.a += h;
     else if (m.st === 'cook') { if (m.down) m.b += h; else m.a += h; }
@@ -871,10 +953,14 @@ function updateMe(dt) {
   });
 }
 
-function updateMachineVis(mach, rot, getMold, dt, T, isMine) {
+function updateMachineVis(mach, rot, getMold, dt, T, isMine, fx) {
   mach.turn.rotation.y = -rot * TAU / N;
-  mach.flames.forEach((f, k) => { const s = 0.75 + 0.3 * Math.sin(T * 13 + k * 2.1); f.scale.set(s, s * 1.2, s); });
-  mach.glow.intensity = 1.2 + 0.3 * Math.sin(T * 9);
+  const fire = fx && fx.fire > 0, frz = fx && fx.freeze > 0;
+  mach.flames.forEach((f, k) => { const s = (0.75 + 0.3 * Math.sin(T * 13 + k * 2.1)) * (fire ? 2.4 : 1); f.scale.set(s, s * (fire ? 2 : 1.2), s); });
+  mach.flameM.color.setHex(fire ? 0xff5a1a : 0x5aa8ff);
+  mach.glow.color.setHex(fire ? 0xff5a1a : 0x5aa0ff);
+  mach.glow.intensity = (fire ? 3.5 : 1.2) + 0.3 * Math.sin(T * 9);
+  mach.ice.visible = !!frz; if (frz) mach.ice.material.opacity = 0.38 + 0.12 * Math.sin(T * 4);
   mach.frame.visible = isMine && phase === 'play';
   MAT.frame.opacity = 0.45 + 0.3 * Math.sin(T * 5);
   mach.molds.forEach((v, i) => {
@@ -904,9 +990,14 @@ const oppMold = i => {
 let oppRotVis = 0;
 function updateVisuals(dt, T) {
   if (!me.drag) me.rot += (me.target - me.rot) * Math.min(1, dt * 14);
-  updateMachineVis(myStall.machine, me.rot, i => me.molds[i], dt, T, true);
+  updateMachineVis(myStall.machine, me.rot, i => me.molds[i], dt, T, true, me.fx);
   oppRotVis += (opp.rot - oppRotVis) * Math.min(1, dt * 8);
-  updateMachineVis(oppStall.machine, oppRotVis, oppMold, dt, T, false);
+  updateMachineVis(oppStall.machine, oppRotVis, oppMold, dt, T, false, oppEff);
+  // 연막탄: 가게 주위에 연기
+  if (phase === 'play') {
+    if (oppEff.smoke > 0 && Math.random() < dt * 14) puff(_w.set(rnd(-1.6, 1.6), 1.2, OPP_Z + rnd(-0.6, 0.6)), 'smoke');
+    if (me.fx.smoke > 0 && Math.random() < dt * 10) puff(_w.set(rnd(-1.6, 1.6), 1.2, rnd(-0.6, 0.4)), 'smoke');
+  }
   const total = cfg.battle ? me.buns.length : me.inv.pat + me.inv.cho; myStall.buns.forEach((b, k) => { b.visible = k < total; });
   if (battle) battle.view.update(dt);
   for (let i = pillars.length - 1; i >= 0; i--) {
@@ -1129,6 +1220,19 @@ function updateHUD() {
     $('count').hidden = !intro;
     if (intro) $('count').textContent = '패싸움!';
   }
+  if (phase === 'play' && !cfg.battle) {
+    const ib = $('itemBtn'), ik = (me.item || '') + '|' + me.gauge;
+    if (ib.dataset.k !== ik) {
+      ib.dataset.k = ik;
+      ib.classList.toggle('ready', !!me.item);
+      ib.style.setProperty('--p', me.item ? 1 : me.gauge / ITEM_EVERY);
+      ib.querySelector('svg').innerHTML = ITEM_SVG[me.item || 'none'];
+      ib.querySelector('.lbl').textContent = me.item ? ITEMS[me.item].name : `아이템 ${me.gauge}/${ITEM_EVERY}`;
+    }
+    for (const k of ITEM_KEYS) $('hitfx').classList.toggle(k, me.fx[k] > 0);
+    if (tl <= 30 && !rushShown) { rushShown = true; banner('러시 타임!', '손님이 몰려와요 · 급한 손님이 많아져요', 'rush'); sfx.rush(); }
+    $('hTime').classList.toggle('rush', tl <= 30);
+  } else { for (const k of ITEM_KEYS) $('hitfx').classList.remove(k); $('hTime').classList.remove('rush'); }
   if (phase === 'play') {
     if (cfg.battle) { let k = 0; for (const b of me.buns) if (b.t === 'k') k++; $('cPat').textContent = k; $('cCho').textContent = me.buns.length - k; }
     else { $('cPat').textContent = me.inv.pat; $('cCho').textContent = me.inv.cho; }
@@ -1142,6 +1246,12 @@ function updateHUD() {
   }
 }
 let lastTick = 0;
+const ITEM_SVG = {
+  none: '<path d="M10 16h28v24H10z" fill="#d9b37a" stroke="#8a5a2a" stroke-width="2"/><path d="M8 10h32v6H8z" fill="#e8c48a" stroke="#8a5a2a" stroke-width="2"/><path d="M24 10v30" stroke="#c4432b" stroke-width="4"/>',
+  freeze: '<g stroke="#3fa8ff" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M24 5v38M7.5 14.5l33 19M7.5 33.5l33-19"/><path d="M18.5 8l5.5 4.5 5.5-4.5M18.5 40l5.5-4.5 5.5 4.5"/></g>',
+  fire: '<path d="M24 4c3 8 12 12 12 24a12 12 0 0 1-24 0c0-6 3-9 5-12 1 4 3 6 5 6-2-6 0-12 2-18z" fill="#ff6a2a"/><path d="M24 26c2 3 6 5 6 10a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3z" fill="#ffd23f"/>',
+  smoke: '<g fill="#8f98a3"><circle cx="17" cy="27" r="9"/><circle cx="29" cy="22" r="11"/><circle cx="35" cy="31" r="8"/><rect x="13" y="29" width="26" height="11" rx="5.5"/></g>'
+};
 
 /* ---------- 카메라 맞추기 ---------- */
 const camGoal = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, camLook = new THREE.Vector3();
@@ -1188,7 +1298,7 @@ function pick(x, y) {
 }
 let drag = null;
 canvas.addEventListener('pointerdown', e => {
-  audioInit(); if (phase !== 'play' || drag) return;
+  audioInit(); if (phase !== 'play' || drag || me.fx.freeze > 0) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, r0: me.rot, moved: false };
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
 });
@@ -1208,7 +1318,7 @@ canvas.addEventListener('pointerup', e => endDrag(e, false));
 canvas.addEventListener('pointercancel', e => endDrag(e, true));
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-const KEYS = { a: 'L', arrowleft: 'L', d: 'R', arrowright: 'R', q: 'pole', 1: 'pole', w: 'batter', 2: 'batter', e: 'cho', 3: 'cho', r: 'pat', 4: 'pat', s: 'bag', ' ': 'bag', f: 'serve' };
+const KEYS = { a: 'L', arrowleft: 'L', d: 'R', arrowright: 'R', q: 'pole', 1: 'pole', w: 'batter', 2: 'batter', e: 'cho', 3: 'cho', r: 'pat', 4: 'pat', s: 'bag', ' ': 'bag', f: 'serve', g: 'item' };
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   const k = KEYS[e.key.toLowerCase()]; if (!k || phase !== 'play') return;
@@ -1332,6 +1442,6 @@ requestAnimationFrame(loop);
 loadModels().then(() => { if (phase === 'lobby') updateLobby(); });
 // 개발용: 콘솔에서 window.__bb 로 상태 확인 · 시간 빨리 감기
 window.__bb = {
-  get state() { return { phase, role, tl, me, opp, custs, cfg, bres, battle }; }, get vendor() { return vendor; }, THREE, camera, act, sellLocal, enterPhase, gradeReveal,
+  get state() { return { phase, role, tl, me, opp, custs, cfg, bres, battle, oppEff }; }, hitBy, useItem, get vendor() { return vendor; }, THREE, camera, act, sellLocal, enterPhase, gradeReveal,
   step(sec) { for (let t = 0; t < sec; t += 0.05) { simulate(0.05); updateVisuals(0.05, performance.now() / 1000 + t); } }
 };
