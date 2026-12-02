@@ -464,20 +464,29 @@ const fillName = k => FILL[k][cfg.battle ? 1 : 0];
 
 // 방해 아이템 (장사 대결): 붕어빵을 ITEM_EVERY개 팔 때마다 하나
 const ITEM_EVERY = 5;
+// w: 나올 확률 가중치 (클수록 자주) · self: 나한테 쓰는 아이템
 const ITEMS = {
-  freeze: { name: '꽁꽁 얼리기', dur: 3.5, hit: '꽁꽁! 3.5초 동안 못 움직여요' },
-  fire: { name: '불 폭주', dur: 6, hit: '불 폭주! 6초 동안 2.5배 빨리 익어요' },
-  smoke: { name: '연막탄', dur: 5, hit: '연막! 5초 동안 앞이 안 보여요' }
+  freeze: { name: '꽁꽁 얼리기', w: 12, dur: 3.5, hit: '3.5초 동안 아무것도 못 해요' },
+  fire: { name: '불 폭주', w: 12, dur: 6, hit: '6초 동안 2.5배 빨리 익어요 · 타기 전에 꺼내요!' },
+  smoke: { name: '연막탄', w: 12, dur: 5, hit: '5초 동안 앞이 안 보여요' },
+  spin: { name: '빙글빙글', w: 12, dur: 3, hit: '3초 동안 원판이 멋대로 돌아가요' },
+  spill: { name: '반죽 엎기', w: 10, dur: 0, hit: '' },
+  flipscr: { name: '화면 뒤집기', w: 10, dur: 3.5, hit: '3.5초 동안 화면이 거꾸로!' },
+  discount: { name: '할인 전단지', w: 10, dur: 6, hit: '6초 동안 붕어빵이 반값에 팔려요' },
+  autoflip: { name: '자동 뒤집개', w: 12, dur: 10, self: true, msg: '10초 동안 아랫면이 익으면 알아서 뒤집어요' },
+  mirror: { name: '반사 거울', w: 6, dur: 0, self: true, msg: '다음 방해 아이템 하나를 상대에게 되돌려요' }
 };
 const ITEM_KEYS = Object.keys(ITEMS);
-const oppEff = { freeze: 0, fire: 0, smoke: 0 };   // 내가 상대에게 건 효과 (상대 가게 연출용)
+const pickItem = () => { let x = Math.random() * ITEM_KEYS.reduce((a, k) => a + ITEMS[k].w, 0); for (const k of ITEM_KEYS) { x -= ITEMS[k].w; if (x < 0) return k; } return ITEM_KEYS[0]; };
+const oppEff = { freeze: 0, fire: 0, smoke: 0, spin: 0 };   // 내가 상대에게 건 효과 (상대 가게 연출용)
+const OVERLAY_FX = ['freeze', 'fire', 'smoke'];
 let rushShown = false;
 
 const newMold = () => ({ st: 'closed', layers: 0, fill: null, a: 0, b: 0, down: 0, burnS: 0 });
 const newPlayer = () => ({ molds: Array.from({ length: N }, newMold), rot: 0, target: 0, drag: false, inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, pending: null,
-  fx: { freeze: 0, fire: 0, smoke: 0 }, gauge: 0, item: null });
+  fx: { freeze: 0, fire: 0, smoke: 0, spin: 0, flipscr: 0, discount: 0, autoflip: 0 }, mirror: false, spinT: 0, spinDir: 1, gauge: 0, item: null });
 const me = Object.assign({ name: '', ready: false }, newPlayer());
-const opp = { name: '상대', ready: false, on: false, money: 0, sold: 0, gold: 0, burnt: 0, rot: 0, ml: 'cccccccc', bn: 0, bg: -1, ro: '' };
+const opp = { name: '상대', ready: false, on: false, money: 0, sold: 0, gold: 0, burnt: 0, rot: 0, ml: 'cccccccc', bn: 0, bg: -1, ro: '', mirror: false };
 const resetMe = () => Object.assign(me, newPlayer());
 const front = () => mod(Math.round(me.target), N);
 const sides = m => ({ up: m.down ? m.a : m.b, dn: m.down ? m.b : m.a });
@@ -488,7 +497,7 @@ function moldCode(p) {
 }
 const bestGrade = p => p.buns.reduce((m, b) => Math.max(m, b.g), -1);
 const summary = p => ({ m: p.money, s: p.sold, g: p.gold, b: p.burnt, r: Math.round(p.rot * 100) / 100, ml: moldCode(p),
-  bn: p.buns.length, bg: bestGrade(p), ro: role === 'guest' ? encodeRoster(p.buns) : undefined });
+  bn: p.buns.length, bg: bestGrade(p), ro: role === 'guest' ? encodeRoster(p.buns) : undefined, mr: p.mirror ? 1 : 0 });
 function applySummary(o, s) {
   if (!s) return;
   if (typeof s.m === 'number') o.money = s.m;
@@ -500,6 +509,7 @@ function applySummary(o, s) {
   if (typeof s.bn === 'number') o.bn = Math.max(0, s.bn | 0);
   if (typeof s.bg === 'number') o.bg = clamp(s.bg | 0, -1, GRADES.length - 1);
   if (typeof s.ro === 'string' && s.ro.length <= MAX_ARMY * 2) o.ro = s.ro;
+  o.mirror = s.mr === 1;
 }
 
 /* ---------- 내 붕어빵 틀 조작 ---------- */
@@ -630,8 +640,10 @@ function hostServe(by, c) {
   return { n: c.n, pay, tip, kind };
 }
 function reward(r, id) {
-  const g = r.pay + r.tip; me.money += g; me.sold += r.n; sfx.cash();
-  floatAt(id, '+' + won(g) + (r.kind === 1 ? ' VIP!' : r.kind === 2 ? ' 빨라요!' : r.tip ? ' 팁!' : ''), '');
+  const half = me.fx.discount > 0;
+  const g = half ? Math.round((r.pay + r.tip) / 200) * 100 : r.pay + r.tip;
+  me.money += g; me.sold += r.n; sfx.cash();
+  floatAt(id, '+' + won(g) + (half ? ' 반값…' : r.kind === 1 ? ' VIP!' : r.kind === 2 ? ' 빨라요!' : r.tip ? ' 팁!' : ''), '');
   if (!cfg.battle) chargeItem(r.n);
 }
 
@@ -640,23 +652,56 @@ function chargeItem(n) {
   if (me.item) return;                       // 들고 있는 아이템을 먼저 써야 다시 모여요
   me.gauge += n;
   if (me.gauge >= ITEM_EVERY) {
-    me.gauge = 0; me.item = ITEM_KEYS[Math.random() * ITEM_KEYS.length | 0];
+    me.gauge = 0; me.item = pickItem();
     say(`아이템 획득: ${ITEMS[me.item].name}!`, 'good'); sfx.itemGet();
   }
 }
 function useItem() {
   if (cfg.battle || !me.item) return;
-  const k = me.item; me.item = null;
-  oppEff[k] = ITEMS[k].dur;
-  if (role === 'solo') botHit(k); else if (link) link.send({ t: 'item', k });
-  say(`${opp.name}님에게 ${ITEMS[k].name}!`, 'good'); sfx[k]();
+  const k = me.item, it = ITEMS[k]; me.item = null;
+  if (it.self) {                                  // 나한테 쓰는 아이템
+    if (k === 'mirror') me.mirror = true; else me.fx[k] = it.dur;
+    banner(it.name + '!', it.msg, k); sfx[k]();
+    return;
+  }
+  sendItem(k, false);
+  say(`${opp.name}님에게 ${it.name}!`, 'good'); sfx[k]();
 }
-function hitBy(k) {
-  if (!ITEMS[k] || phase !== 'play' || cfg.battle) return;
-  me.fx[k] = ITEMS[k].dur;
-  if (k === 'freeze') { drag = null; me.drag = false; me.target = Math.round(me.rot); }
-  banner(`${opp.name}님의 ${ITEMS[k].name}!`, ITEMS[k].hit, k);
+function sendItem(k, ref) {
+  if (k in oppEff) oppEff[k] = ITEMS[k].dur;
+  if (role === 'solo') botHit(k, ref); else if (link) link.send({ t: 'item', k, ref: ref ? 1 : 0 });
+}
+// 상대가 쓴 방해 아이템을 맞음 (ref: 반사된 아이템이라 다시 반사 안 됨)
+function hitBy(k, ref) {
+  const it = ITEMS[k];
+  if (!it || it.self || phase !== 'play' || cfg.battle) return;
+  if (me.mirror && !ref) {
+    me.mirror = false; sendItem(k, true);
+    banner('반사!', `${opp.name}님의 ${it.name}${eulReul(it.name)} 되돌려 보냈어요`, 'mirror'); sfx.mirror();
+    return;
+  }
+  let sub = it.hit;
+  if (k === 'spill') { const n = spillBatter(); sub = n ? `반죽 ${n}개가 쏟아졌어요` : '다행히 쏟을 반죽이 없었어요'; }
+  else me.fx[k] = it.dur;
+  if (k === 'freeze' || k === 'flipscr') { drag = null; me.drag = false; me.target = Math.round(me.rot); }
+  if (k === 'spin') { me.spinDir = Math.random() < 0.5 ? -1 : 1; me.spinT = 0; }
+  banner(ref ? `반사당했어요! ${it.name}` : `${opp.name}님의 ${it.name}!`, sub, k);
   sfx[k]();
+}
+// 받침이 있으면 '을', 없으면 '를'
+function eulReul(w) { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; }
+function spillBatter() {
+  let n = 0;
+  me.molds.forEach((m, i) => {
+    if (n >= 3 || m.st !== 'open' || m.layers < 1) return;
+    Object.assign(m, newMold(), { st: 'open' }); n++;
+    myStall.machine.molds[i].base.getWorldPosition(_v); for (let j = 0; j < 3; j++) puff(_v, 'steam');
+  });
+  if (!n) {                                       // 열린 틀이 없으면 아직 덜 익은 틀 하나를 엎어요
+    const i = me.molds.findIndex(m => m.st === 'cook' && Math.min(m.a, m.b) < DONE);
+    if (i >= 0) { Object.assign(me.molds[i], newMold(), { st: 'open' }); n = 1; myStall.machine.molds[i].base.getWorldPosition(_v); puff(_v, 'steam'); }
+  }
+  return n;
 }
 let bannerT = 0;
 function banner(title, sub, cls) {
@@ -709,12 +754,21 @@ function spawnCustomer() {
 }
 
 /* ---------- 컴퓨터 상대 (혼자 연습) ---------- */
-const newBot = () => ({ inv: { pat: 0, cho: 0 }, buns: [], gauge: 0, item: null, useT: 0, stun: 0, money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
+const newBot = () => ({ inv: { pat: 0, cho: 0 }, buns: [], gauge: 0, item: null, useT: 0, stun: 0, disc: 0, boost: 0, mirror: false, money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
 function botUpdate(dt) {
   const b = bot; if (!b || phase !== 'play') return;
-  if (b.item) { b.useT -= dt; if (b.useT <= 0) { const k = b.item; b.item = null; hitBy(k); } }
+  if (b.item) {
+    b.useT -= dt;
+    if (b.useT <= 0) {
+      const k = b.item; b.item = null;
+      if (k === 'mirror') b.mirror = true; else if (k === 'autoflip') b.boost = ITEMS.autoflip.dur; else hitBy(k, false);
+    }
+  }
+  if (b.disc > 0) b.disc -= dt;
+  if (b.boost > 0) b.boost -= dt;
+  opp.mirror = b.mirror;
   if (b.stun > 0) { b.stun -= dt; Object.assign(opp, { money: b.money, sold: b.sold, burnt: b.burnt }); return; }
-  b.make -= dt;
+  b.make -= dt * (b.boost > 0 ? 1.6 : 1);
   if (b.make <= 0) {
     b.make = rnd(5.2, 8) / cookMul();
     if (Math.random() < 0.08) b.burnt++;
@@ -737,8 +791,8 @@ function botUpdate(dt) {
     if (ok.length && Math.random() < 0.55) {
       const c = ok[Math.random() * ok.length | 0];
       b.inv.pat -= c.o.pat; b.inv.cho -= c.o.cho;
-      const r = hostServe(1, c); b.money += r.pay + r.tip; b.sold += r.n; oppSale(c.id);
-      if (!b.item) { b.gauge += r.n; if (b.gauge >= ITEM_EVERY) { b.gauge = 0; b.item = ITEM_KEYS[Math.random() * ITEM_KEYS.length | 0]; b.useT = rnd(2, 8); } }
+      const r = hostServe(1, c); b.money += b.disc > 0 ? Math.round((r.pay + r.tip) / 200) * 100 : r.pay + r.tip; b.sold += r.n; oppSale(c.id);
+      if (!b.item) { b.gauge += r.n; if (b.gauge >= ITEM_EVERY) { b.gauge = 0; b.item = pickItem(); b.useT = rnd(2, 8); } }
     }
   }
   b.spin -= dt; if (b.spin <= 0) { b.spin = rnd(0.8, 2); opp.rot = Math.round(opp.rot) + 1; }
@@ -747,11 +801,16 @@ function botUpdate(dt) {
 }
 
 // 내가 로봇에게 아이템을 쓰면
-function botHit(k) {
+function botHit(k, ref) {
   const b = bot; if (!b) return;
+  if (b.mirror && !ref) { b.mirror = false; hitBy(k, true); return; }   // 로봇의 반사 거울
   if (k === 'freeze') b.stun = ITEMS.freeze.dur;
   else if (k === 'fire') { const t = b.inv.pat >= b.inv.cho ? 'pat' : 'cho'; if (b.inv[t] > 0) { b.inv[t]--; b.burnt++; } b.make += 2; }
   else if (k === 'smoke') b.think += ITEMS.smoke.dur;
+  else if (k === 'spin') b.stun = Math.max(b.stun, 1.5);
+  else if (k === 'spill') b.make += 3;
+  else if (k === 'flipscr') b.stun = Math.max(b.stun, 2.5);
+  else if (k === 'discount') b.disc = ITEMS.discount.dur;
 }
 
 /* ---------- 단계 전환 ---------- */
@@ -821,7 +880,7 @@ function onHostData(d) {
       const r = hostServe(1, c); link.send({ t: 'srvR', c: c.id, ok: 1, n: r.n, pay: r.pay, tip: r.tip, kind: r.kind }); oppSale(c.id);
     } else link.send({ t: 'srvR', c: d.c, ok: 0 });
   } else if (d.t === 'fx') oppFx(d);
-  else if (d.t === 'item') hitBy(String(d.k));
+  else if (d.t === 'item') hitBy(String(d.k), !!d.ref);
 }
 const ST = new Set(['walk', 'wait', 'srv', 'gone', 'bye']);
 function onGuestData(d) {
@@ -856,7 +915,7 @@ function onGuestData(d) {
     updateLobby();
   } else if (d.t === 'srvR') resolvePending(d);
   else if (d.t === 'fx') oppFx(d);
-  else if (d.t === 'item') hitBy(String(d.k));
+  else if (d.t === 'item') hitBy(String(d.k), !!d.ref);
   else if (d.t === 'full') { leaveToMenu('방이 이미 꽉 찼어요 (2명까지)'); }
 }
 
@@ -939,11 +998,19 @@ function guestUpdate(dt) {
 const _v = new THREE.Vector3();
 function updateMe(dt) {
   if (phase !== 'play') return;
-  for (const k of ITEM_KEYS) { if (me.fx[k] > 0) me.fx[k] = Math.max(0, me.fx[k] - dt); if (oppEff[k] > 0) oppEff[k] = Math.max(0, oppEff[k] - dt); }
+  for (const k in me.fx) if (me.fx[k] > 0) me.fx[k] = Math.max(0, me.fx[k] - dt);
+  for (const k in oppEff) if (oppEff[k] > 0) oppEff[k] = Math.max(0, oppEff[k] - dt);
+  if (me.fx.spin > 0) { me.spinT += dt; if (me.spinT >= 0.22) { me.spinT = 0; me.target = Math.round(me.target) + me.spinDir; } }
   const h = dt * cookMul() * (me.fx.fire > 0 ? 2.5 : 1);
   me.molds.forEach((m, i) => {
     if (m.st === 'open' && m.layers >= 1) m.a += h;
-    else if (m.st === 'cook') { if (m.down) m.b += h; else m.a += h; }
+    else if (m.st === 'cook') {
+      if (m.down) m.b += h; else m.a += h;
+      if (me.fx.autoflip > 0) {                    // 자동 뒤집개
+        const { up, dn } = sides(m);
+        if (dn >= DONE + 0.2 && up < DONE) { m.down ^= 1; myStall.machine.molds[i].flipT = 0; sfx.flip(); }
+      }
+    }
     else return;
     const mx = Math.max(m.a, m.b);
     myStall.machine.molds[i].base.getWorldPosition(_v);
@@ -992,6 +1059,7 @@ function updateVisuals(dt, T) {
   if (!me.drag) me.rot += (me.target - me.rot) * Math.min(1, dt * 14);
   updateMachineVis(myStall.machine, me.rot, i => me.molds[i], dt, T, true, me.fx);
   oppRotVis += (opp.rot - oppRotVis) * Math.min(1, dt * 8);
+  if (oppEff.spin > 0) oppRotVis += dt * 9;
   updateMachineVis(oppStall.machine, oppRotVis, oppMold, dt, T, false, oppEff);
   // 연막탄: 가게 주위에 연기
   if (phase === 'play') {
@@ -1229,10 +1297,15 @@ function updateHUD() {
       ib.querySelector('svg').innerHTML = ITEM_SVG[me.item || 'none'];
       ib.querySelector('.lbl').textContent = me.item ? ITEMS[me.item].name : `아이템 ${me.gauge}/${ITEM_EVERY}`;
     }
-    for (const k of ITEM_KEYS) $('hitfx').classList.toggle(k, me.fx[k] > 0);
+    for (const k of OVERLAY_FX) $('hitfx').classList.toggle(k, me.fx[k] > 0);
+    document.body.classList.toggle('flipped', me.fx.flipscr > 0);
+    const mb = [me.mirror ? '반사 거울' : '', me.fx.autoflip > 0 ? `자동 뒤집개 ${Math.ceil(me.fx.autoflip)}` : '', me.fx.discount > 0 ? `반값 ${Math.ceil(me.fx.discount)}` : ''].filter(Boolean).join(' · ');
+    if ($('hMeBuff').textContent !== mb) $('hMeBuff').textContent = mb;
+    const ob = opp.mirror ? '반사 거울 있음' : '';
+    if ($('hOppBuff').textContent !== ob) $('hOppBuff').textContent = ob;
     if (tl <= 30 && !rushShown) { rushShown = true; banner('러시 타임!', '손님이 몰려와요 · 급한 손님이 많아져요', 'rush'); sfx.rush(); }
     $('hTime').classList.toggle('rush', tl <= 30);
-  } else { for (const k of ITEM_KEYS) $('hitfx').classList.remove(k); $('hTime').classList.remove('rush'); }
+  } else { for (const k of OVERLAY_FX) $('hitfx').classList.remove(k); $('hTime').classList.remove('rush'); document.body.classList.remove('flipped'); $('hMeBuff').textContent = ''; $('hOppBuff').textContent = ''; }
   if (phase === 'play') {
     if (cfg.battle) { let k = 0; for (const b of me.buns) if (b.t === 'k') k++; $('cPat').textContent = k; $('cCho').textContent = me.buns.length - k; }
     else { $('cPat').textContent = me.inv.pat; $('cCho').textContent = me.inv.cho; }
@@ -1250,7 +1323,13 @@ const ITEM_SVG = {
   none: '<path d="M10 16h28v24H10z" fill="#d9b37a" stroke="#8a5a2a" stroke-width="2"/><path d="M8 10h32v6H8z" fill="#e8c48a" stroke="#8a5a2a" stroke-width="2"/><path d="M24 10v30" stroke="#c4432b" stroke-width="4"/>',
   freeze: '<g stroke="#3fa8ff" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M24 5v38M7.5 14.5l33 19M7.5 33.5l33-19"/><path d="M18.5 8l5.5 4.5 5.5-4.5M18.5 40l5.5-4.5 5.5 4.5"/></g>',
   fire: '<path d="M24 4c3 8 12 12 12 24a12 12 0 0 1-24 0c0-6 3-9 5-12 1 4 3 6 5 6-2-6 0-12 2-18z" fill="#ff6a2a"/><path d="M24 26c2 3 6 5 6 10a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3z" fill="#ffd23f"/>',
-  smoke: '<g fill="#8f98a3"><circle cx="17" cy="27" r="9"/><circle cx="29" cy="22" r="11"/><circle cx="35" cy="31" r="8"/><rect x="13" y="29" width="26" height="11" rx="5.5"/></g>'
+  smoke: '<g fill="#8f98a3"><circle cx="17" cy="27" r="9"/><circle cx="29" cy="22" r="11"/><circle cx="35" cy="31" r="8"/><rect x="13" y="29" width="26" height="11" rx="5.5"/></g>',
+  spin: '<g fill="none" stroke="#7a4ad6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M38 26a14 14 0 1 1-4.5-12"/><path d="M35 5v9.5h-9.5"/></g>',
+  spill: '<path d="M6 14l22-6 5 13-22 6z" fill="#cfd5db" stroke="#8d9097" stroke-width="2"/><path d="M30 20c4 4 4 9 2 12-5 2-10 0-14 4-4 3-9 2-11-1 2-4 8-4 11-7 4-3 9-4 12-8z" fill="#f4e4b5" stroke="#d9a441" stroke-width="1.5"/>',
+  flipscr: '<rect x="13" y="5" width="22" height="38" rx="5" fill="#3a4466"/><rect x="16" y="9" width="16" height="30" rx="2" fill="#6f86c9"/><path d="M19 19l5-6 5 6M19 29l5 6 5-6" stroke="#ffd27a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  discount: '<path d="M5 25L22 8h19v19L24 44z" fill="#ff5a5a"/><circle cx="34" cy="15" r="3.2" fill="#fff"/><text x="23.5" y="30" font-size="11" fill="#fff" font-family="sans-serif" font-weight="700" text-anchor="middle" transform="rotate(-45 23.5 27)">50%</text>',
+  autoflip: '<path d="M9 39l13-13" stroke="#8a5526" stroke-width="5" stroke-linecap="round"/><rect x="20" y="9" width="17" height="17" rx="3" transform="rotate(45 28.5 17.5)" fill="#9aa2aa"/><path d="M38 30a11 11 0 0 1-13 9" stroke="#3fae3a" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M24 35l1 4.5 4-2" stroke="#3fae3a" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  mirror: '<ellipse cx="24" cy="20" rx="12" ry="15" fill="#bfe6ff" stroke="#c08a00" stroke-width="4"/><path d="M24 35v8M17 43h14" stroke="#c08a00" stroke-width="4" stroke-linecap="round"/><path d="M19 14l6-4M18 22l10-7" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
 };
 
 /* ---------- 카메라 맞추기 ---------- */
@@ -1285,6 +1364,7 @@ for (const b of toolBtns) {
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick(x, y) {
+  if (document.body.classList.contains('flipped')) { x = innerWidth - x; y = innerHeight - y; }
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hc = ray.intersectObjects(pickCusts, false)[0];
@@ -1304,7 +1384,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return;
-  const dx = e.clientX - drag.x;
+  const dx = (e.clientX - drag.x) * (document.body.classList.contains('flipped') ? -1 : 1);
   if (!drag.moved && Math.abs(dx) > 10) { drag.moved = true; me.drag = true; }
   if (drag.moved) { me.rot = drag.r0 - dx / Math.max(60, innerWidth * 0.11); me.target = me.rot; }
 });

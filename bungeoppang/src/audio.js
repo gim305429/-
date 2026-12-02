@@ -51,6 +51,12 @@ export const sfx = {
   freeze: () => { tone(2200, 0.25, 'sine', 0.06, 900); noise(0.35, 0.08, 5000); },
   fire: () => { noise(0.7, 0.14, 300); tone(140, 0.5, 'sawtooth', 0.06, 280); },
   smoke: () => { noise(0.6, 0.1, 600); tone(200, 0.3, 'sine', 0.05, 90); },
+  spin: () => { tone(300, 0.5, 'triangle', 0.08, 900); setTimeout(() => tone(900, 0.4, 'triangle', 0.06, 300), 250); },
+  spill: () => { noise(0.4, 0.12, 400); tone(240, 0.25, 'sine', 0.07, 80); },
+  flipscr: () => { tone(200, 0.15, 'square', 0.06, 600); setTimeout(() => tone(600, 0.2, 'square', 0.06, 200), 150); },
+  discount: () => [523, 494, 466, 440].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'sawtooth', 0.05), i * 180)),
+  autoflip: () => [784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.09), i * 80)),
+  mirror: () => { [1568, 2093, 2637].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'sine', 0.07), i * 60)); noise(0.3, 0.04, 6000); },
   rush: () => [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'square', 0.06), i * 90)),
   // 붕어빵 대전
   hit: (crit) => { noise(0.06, crit ? 0.1 : 0.05, 1800); tone(crit ? 220 : 300, 0.06, 'square', 0.04, 120); },
