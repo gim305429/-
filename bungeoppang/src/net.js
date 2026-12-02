@@ -24,7 +24,11 @@ const P2P_FAIL = '방장은 찾았는데 두 기기가 직접 연결되지 않�
 async function withTurn(opts) {
   if (!TURN_CREDENTIALS_URL) return opts;
   try {
-    const r = await fetch(TURN_CREDENTIALS_URL);
+    // 4초 안에 못 받으면 중계 없이 그냥 진행 (직접 연결은 그대로 시도)
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl && setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(TURN_CREDENTIALS_URL, ctl ? { signal: ctl.signal } : undefined);
+    if (timer) clearTimeout(timer);
     const list = await r.json();
     if (!Array.isArray(list) || !list.length) return opts;
     const base = (opts.config && opts.config.iceServers) || [];
