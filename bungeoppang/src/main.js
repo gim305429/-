@@ -4,6 +4,7 @@ import { clone as skClone } from '../lib/addons/utils/SkeletonUtils.js';
 import { createLink } from './net.js';
 import { PEER_OPTIONS } from './config.js';
 import { sfx, audioInit } from './audio.js';
+import { GRADES, GRADE_COLOR, S_RANK, MAX_ARMY, rollGrade, typeName, abilityText, encodeRoster, decodeRoster, BattleSim, BattleView, DT as BDT, INTRO as BINTRO, LIMIT as BLIMIT } from './battle.js';
 
 /* =========================================================
    규칙 상수
@@ -223,8 +224,8 @@ function buildStall(color, mine) {
   return { g, machine, buns, sign, lamp };
 }
 
-function drawSign(sign, name, money) {
-  const key = name + '|' + money; if (sign.key === key) return; sign.key = key;
+function drawSign(sign, name, value) {
+  const key = name + '|' + value; if (sign.key === key) return; sign.key = key;
   const x = sign.c.getContext('2d');
   x.fillStyle = '#1b2a55'; x.fillRect(0, 0, 512, 128);
   x.strokeStyle = '#ffd27a'; x.lineWidth = 6; x.strokeRect(5, 5, 502, 118);
@@ -232,7 +233,7 @@ function drawSign(sign, name, money) {
   x.font = '46px Jua, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   x.fillText(`${name}네 붕어빵`, 256, 46, 480);
   x.fillStyle = '#fff'; x.font = '34px Jua, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-  x.fillText(won(money), 256, 96, 480);
+  x.fillText(value, 256, 96, 480);
   sign.tex.needsUpdate = true;
 }
 
@@ -397,7 +398,7 @@ class CustVis {
     }
     if (this.mode === 'in') {
       const tx = slotX(this.d.slot), dx = tx - this.x;
-      const sp = st === 'wait' ? Math.max(WALK, Math.abs(dx) / 0.35) : WALK;
+      const W = WALK * custMul(), sp = st === 'wait' ? Math.max(W, Math.abs(dx) / 0.35) : W;
       if (Math.abs(dx) <= sp * dt) { this.x = tx; this.mode = 'wait'; playAct(this.actor, 'idle'); }
       else { this.x += Math.sign(dx) * sp * dt; this.face = Math.sign(dx) * Math.PI / 2; }
     } else if (this.mode === 'wait') {
@@ -405,7 +406,7 @@ class CustVis {
     } else if (this.mode === 'react') {
       this.face = 0; this.timer -= dt; if (this.timer <= 0) this.startOut();
     } else if (this.mode === 'out') {
-      this.x += this.outDir * WALK * 1.15 * dt; this.face = this.outDir * Math.PI / 2;
+      this.x += this.outDir * WALK * custMul() * 1.15 * dt; this.face = this.outDir * Math.PI / 2;
       if (Math.abs(this.x) > EDGE + 0.5) this.dead = true;
     }
     this.root.position.x = this.x;
@@ -442,10 +443,19 @@ let tl = DUR, cd = 0, spawnT = 0, nextId = 1, oppLeft = false, roomCode = '';
 let custs = [];        // 손님 목록 (방장이 결정, 참가자는 받은 것을 그대로 씀)
 let bot = null;
 
+// 게임 설정 (방장이 정하고, 참가자는 받아서 그대로 써요)
+const cfg = { battle: false, fastCust: false, fastCook: false };
+const custMul = () => (cfg.fastCust && !cfg.battle ? 2 : 1);   // 손님 2배속
+const cookMul = () => (cfg.fastCook ? 2 : 1);                   // 굽기 2배속
+let battle = null, battleInit = null, battleAcc = 0, battleEndT = 0, bres = null, pendingBt = null;
+const myTeam = () => (role === 'guest' ? 1 : 0);
+const FILL = { pat: ['팥', '기사 파우더'], cho: ['슈크림', '마법 파우더'] };
+const fillName = k => FILL[k][cfg.battle ? 1 : 0];
+
 const newMold = () => ({ st: 'closed', layers: 0, fill: null, a: 0, b: 0, down: 0, burnS: 0 });
-const newPlayer = () => ({ molds: Array.from({ length: N }, newMold), rot: 0, target: 0, drag: false, inv: { pat: 0, cho: 0 }, money: 0, sold: 0, gold: 0, burnt: 0, pending: null });
+const newPlayer = () => ({ molds: Array.from({ length: N }, newMold), rot: 0, target: 0, drag: false, inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, pending: null });
 const me = Object.assign({ name: '', ready: false }, newPlayer());
-const opp = { name: '상대', ready: false, on: false, money: 0, sold: 0, gold: 0, burnt: 0, rot: 0, ml: 'cccccccc' };
+const opp = { name: '상대', ready: false, on: false, money: 0, sold: 0, gold: 0, burnt: 0, rot: 0, ml: 'cccccccc', bn: 0, bg: -1, ro: '' };
 const resetMe = () => Object.assign(me, newPlayer());
 const front = () => mod(Math.round(me.target), N);
 const sides = m => ({ up: m.down ? m.a : m.b, dn: m.down ? m.b : m.a });
@@ -454,7 +464,9 @@ const isAuth = () => role === 'host' || role === 'solo';
 function moldCode(p) {
   return p.molds.map(m => m.st === 'closed' ? 'c' : m.st === 'open' ? (m.layers ? String(m.layers) : 'o') : (Math.max(m.a, m.b) >= BURN ? 'x' : 'k')).join('');
 }
-const summary = p => ({ m: p.money, s: p.sold, g: p.gold, b: p.burnt, r: Math.round(p.rot * 100) / 100, ml: moldCode(p) });
+const bestGrade = p => p.buns.reduce((m, b) => Math.max(m, b.g), -1);
+const summary = p => ({ m: p.money, s: p.sold, g: p.gold, b: p.burnt, r: Math.round(p.rot * 100) / 100, ml: moldCode(p),
+  bn: p.buns.length, bg: bestGrade(p), ro: role === 'guest' ? encodeRoster(p.buns) : undefined });
 function applySummary(o, s) {
   if (!s) return;
   if (typeof s.m === 'number') o.money = s.m;
@@ -463,6 +475,9 @@ function applySummary(o, s) {
   if (typeof s.b === 'number') o.burnt = s.b;
   if (typeof s.r === 'number') o.rot = s.r;
   if (typeof s.ml === 'string' && s.ml.length === N) o.ml = s.ml;
+  if (typeof s.bn === 'number') o.bn = Math.max(0, s.bn | 0);
+  if (typeof s.bg === 'number') o.bg = clamp(s.bg | 0, -1, GRADES.length - 1);
+  if (typeof s.ro === 'string' && s.ro.length <= MAX_ARMY * 2) o.ro = s.ro;
 }
 
 /* ---------- 내 붕어빵 틀 조작 ---------- */
@@ -480,6 +495,7 @@ function act(k) {
   if (k === 'R') return rotStep(-1);
   if (k === 'serve') {
     const c = custs.filter(c => c.st === 'wait').sort((a, b) => slotX(a.slot) - slotX(b.slot)).find(c => canServe(me.inv, c));
+    if (cfg.battle) return;
     if (c) sellLocal(c.id); else { say('주문을 맞출 붕어빵이 부족해요', 'warn'); sfx.err(); }
     return;
   }
@@ -495,13 +511,13 @@ function act(k) {
   } else if (k === 'batter') {
     if (m.st !== 'open') warn(m.st === 'cook' ? '지금 굽는 중이에요' : '장대로 먼저 열어요');
     else if (m.layers === 0 || m.layers === 2) { m.layers++; v.pulse = 1; sfx.pour(); }
-    else if (m.layers === 1) warn('이제 속(슈크림/팥)을 넣어요');
+    else if (m.layers === 1) warn(`이제 ${fillName('pat')}나 ${fillName('cho')}를 넣어요`);
     else warn('꽉 찼어요! 장대로 닫아요');
   } else if (k === 'cho' || k === 'pat') {
     if (m.st !== 'open') warn(m.st === 'cook' ? '지금 굽는 중이에요' : '장대로 먼저 열어요');
     else if (m.layers === 1) { m.layers = 2; m.fill = k; v.pulse = 1; sfx.pour(); }
     else if (m.layers === 0) warn('반죽을 먼저 부어요');
-    else warn('속은 이미 들어갔어요');
+    else warn(cfg.battle ? '파우더는 이미 들어갔어요' : '속은 이미 들어갔어요');
   } else if (k === 'bag') {
     if (m.st !== 'cook') return warn('꺼낼 붕어빵이 없어요');
     const mx = Math.max(m.a, m.b), mn = Math.min(m.a, m.b);
@@ -511,6 +527,12 @@ function act(k) {
       for (let i = 0; i < 8; i++) puff(wp, 'smoke');
     } else if (mn < DONE) {
       return warn(sides(m).up < DONE ? '윗면이 덜 익었어요 · 장대로 뒤집기' : '아랫면이 덜 익었어요');
+    } else if (cfg.battle) {
+      // 붕어빵 대전: 등급 뽑기 (황금으로 구우면 두 번 뽑아 좋은 쪽)
+      const t = m.fill === 'pat' ? 'k' : 'm', golden = mx <= GOOD;
+      const g = golden ? Math.max(rollGrade(), rollGrade()) : rollGrade();
+      me.buns.push({ t, g }); if (golden) me.gold++; sfx.bag();
+      gradeReveal(g, t, golden, wp);
     } else {
       me.inv[m.fill]++; sfx.bag();
       if (mx <= GOOD) { me.gold++; me.money += 200; say('황금 붕어빵! +200원', 'good'); }
@@ -522,12 +544,55 @@ function act(k) {
 function statusOf() {
   const m = me.molds[front()];
   if (m.st === 'closed') return ['장대로 열기', 'pole'];
-  if (m.st === 'open') return [['반죽 붓기', '속 넣기 (슈크림/팥)', '반죽 덮기', '장대로 닫기'][m.layers], ['batter', 'fill', 'batter', 'pole'][m.layers]];
+  if (m.st === 'open') return [['반죽 붓기', cfg.battle ? '파우더 넣기 (기사/마법)' : '속 넣기 (슈크림/팥)', '반죽 덮기', '장대로 닫기'][m.layers], ['batter', 'fill', 'batter', 'pole'][m.layers]];
   const { up, dn } = sides(m), mx = Math.max(m.a, m.b);
   if (mx >= BURN) return ['탔어요! 꺼내서 버리기', 'bag'];
   if (Math.min(m.a, m.b) >= DONE) return [mx >= GOOD + 1.5 ? '타기 직전! 꺼내요' : '다 익었어요! 꺼내기', 'bag'];
   if (dn >= DONE && up < DONE) return ['뒤집기!', 'pole'];
   return ['굽는 중…', null];
+}
+
+/* ---------- 등급 공개 · S급 이상 연출 ---------- */
+function gradeReveal(g, t, golden, wp) {
+  const name = `${GRADES[g]}급 ${typeName(t)}`;
+  if (g >= S_RANK) {
+    impact(g, t); pillar(wp, g);
+    if (link) link.send({ t: 'fx', g, ty: t });
+  } else say((golden ? '황금! ' : '') + name, g >= 7 ? 'good' : '');
+}
+let impactT = 0;
+function impact(g, t) {
+  const el = $('impact'), lv = clamp(g - S_RANK, 0, 2);
+  el.hidden = false; el.className = 'lv' + lv;
+  el.style.setProperty('--gc', GRADE_COLOR[g]);
+  el.querySelector('.g').textContent = GRADES[g] + '급!';
+  el.querySelector('.n').textContent = typeName(t) + ' · ' + abilityText(t, g);
+  const conf = el.querySelector('.conf'); conf.textContent = '';
+  const n = [22, 40, 70][lv];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'), a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 45;
+    c.style.setProperty('--dx', (Math.cos(a) * d) + 'vmin'); c.style.setProperty('--dy', (Math.sin(a) * d) + 'vmin');
+    c.style.setProperty('--c', lv === 2 ? `hsl(${Math.random() * 360 | 0},90%,65%)` : GRADE_COLOR[g]);
+    c.style.animationDelay = (Math.random() * 0.2) + 's';
+    conf.appendChild(c);
+  }
+  void el.offsetWidth; el.classList.add('play');
+  canvas.classList.remove('shake1', 'shake2'); void canvas.offsetWidth;
+  if (lv >= 1) canvas.classList.add('shake' + lv);
+  sfx.rank(lv);
+  clearTimeout(impactT);
+  impactT = setTimeout(() => { el.hidden = true; el.classList.remove('play'); canvas.classList.remove('shake1', 'shake2'); }, [1500, 1900, 2600][lv]);
+}
+const pillars = [];
+function pillar(pos, g) {
+  const col = g >= 10 ? 0xffffff : new THREE.Color(GRADE_COLOR[g]).getHex();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 4, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.set(pos.x, pos.y + 2, pos.z); scene.add(m); pillars.push({ m, life: g >= 10 ? 2.4 : 1.6, max: g >= 10 ? 2.4 : 1.6 });
+}
+function oppFx(d) {
+  const g = d.g | 0; if (g < S_RANK || g >= GRADES.length) return;
+  say(`${opp.name}님이 ${GRADES[g]}급 ${typeName(d.ty === 'k' ? 'k' : 'm')}을 뽑았어요!`, 'warn');
+  vendorCheer();
 }
 
 /* ---------- 판매 ---------- */
@@ -572,19 +637,24 @@ function spawnCustomer() {
   const r = Math.random(), n = r < 0.3 ? 1 : r < 0.65 ? 2 : r < 0.9 ? 3 : 4, o = { pat: 0, cho: 0 };
   for (let k = 0; k < n; k++) o[Math.random() < 0.5 ? 'pat' : 'cho']++;
   const model = Math.random() < 0.18 ? 5 : Math.random() * 5 | 0;
-  const walkT = Math.abs(side * EDGE - (slot - 1.5) * HOST_SPACING) / WALK, max = 28 + n * 4;
+  const walkT = Math.abs(side * EDGE - (slot - 1.5) * HOST_SPACING) / (WALK * custMul()), max = (28 + n * 4) / custMul();
   custs.push({ id: nextId++, slot, side, model, o, n, st: 'walk', t: 0, walkT, pat: max, max, pr: 1, by: -1 });
 }
 
 /* ---------- 컴퓨터 상대 (혼자 연습) ---------- */
-const newBot = () => ({ inv: { pat: 0, cho: 0 }, money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
+const newBot = () => ({ inv: { pat: 0, cho: 0 }, buns: [], money: 0, sold: 0, gold: 0, burnt: 0, make: rnd(9, 11), think: 1, spin: 1, mlT: 0, ml: 'cccccccc' });
 function botUpdate(dt) {
   const b = bot; if (!b || phase !== 'play') return;
   b.make -= dt;
   if (b.make <= 0) {
-    b.make = rnd(5.2, 8);
+    b.make = rnd(5.2, 8) / cookMul();
     if (Math.random() < 0.08) b.burnt++;
-    else {
+    else if (cfg.battle) {
+      const t = Math.random() < 0.55 ? 'k' : 'm', gold = Math.random() < 0.35;
+      const g = gold ? Math.max(rollGrade(), rollGrade()) : rollGrade();
+      b.buns.push({ t, g }); if (gold) b.gold++;
+      if (g >= S_RANK) oppFx({ g, ty: t });
+    } else {
       const need = { pat: -b.inv.pat, cho: -b.inv.cho };
       custs.filter(c => c.st === 'wait' || c.st === 'walk').forEach(c => { need.pat += c.o.pat; need.cho += c.o.cho; });
       const k = need.pat === need.cho ? (Math.random() < 0.5 ? 'pat' : 'cho') : need.pat > need.cho ? 'pat' : 'cho';
@@ -603,25 +673,44 @@ function botUpdate(dt) {
   }
   b.spin -= dt; if (b.spin <= 0) { b.spin = rnd(0.8, 2); opp.rot = Math.round(opp.rot) + 1; }
   b.mlT -= dt; if (b.mlT <= 0) { b.mlT = 1; b.ml = Array.from({ length: N }, () => 'kkkk123oc'[Math.random() * 9 | 0]).join(''); }
-  Object.assign(opp, { money: b.money, sold: b.sold, gold: b.gold, burnt: b.burnt, ml: b.ml });
+  Object.assign(opp, { money: b.money, sold: b.sold, gold: b.gold, burnt: b.burnt, ml: b.ml, bn: b.buns.length, bg: bestGrade(b) });
 }
 
 /* ---------- 단계 전환 ---------- */
 function enterPhase(p) {
   const prev = phase; phase = p;
   if (p === 'count') {
-    resetMe(); me.ready = false; oppLeft = false;
-    if (isAuth()) { custs = []; tl = DUR; cd = 3; spawnT = 3.5; opp.ready = false; if (role === 'solo') { bot = newBot(); Object.assign(opp, { money: 0, sold: 0, gold: 0, burnt: 0 }); } }
-    lastCount = 4;
+    resetMe(); me.ready = false; oppLeft = false; disposeBattle(); bres = null; battleInit = null; pendingBt = null;
+    Object.assign(opp, { money: 0, sold: 0, gold: 0, burnt: 0, bn: 0, bg: -1, ro: '' });
+    if (isAuth()) { custs = []; tl = DUR; cd = 3; spawnT = 3.5; if (role !== 'solo') opp.ready = false; if (role === 'solo') bot = newBot(); }
+    lastCount = 4; applyModeUI();
+    if (cfg.fastCust || cfg.fastCook) say([cfg.fastCust && !cfg.battle ? '손님 2배속' : '', cfg.fastCook ? '굽기 2배속' : ''].filter(Boolean).join(' · ') + ' ON', 'good');
   }
+  if (p === 'battle') { custs.forEach(c => { if (c.st === 'walk' || c.st === 'wait') { c.st = 'bye'; c.t = 0; } }); startBattle(); }
   if (p === 'play') { if (isAuth()) tl = DUR; sfx.go(); }
   if (p === 'end') {
     if (isAuth()) custs.forEach(c => { if (c.st === 'walk' || c.st === 'wait') { c.st = 'bye'; c.t = 0; } });
-    if (prev === 'play') sfx.fan();
+    if (prev === 'play' || prev === 'battle') sfx.fan();
     me.ready = false;
   }
   updateScreens();
 }
+function startBattle() {
+  if (isAuth()) {
+    const r1 = role === 'solo' ? encodeRoster(bot ? bot.buns : []) : (opp.ro || '');
+    battleInit = { seed: (Math.random() * 4294967296) >>> 0, r0: encodeRoster(me.buns), r1 };
+  } else battleInit = pendingBt;
+  disposeBattle();
+  if (!battleInit) return;
+  const sim = new BattleSim(battleInit.seed, decodeRoster(battleInit.r0), decodeRoster(battleInit.r1));
+  battle = { sim, view: new BattleView({ THREE, scene, fishShape, FISH_L, puff, sfx, myTeam: myTeam(), streetZ: STREET_Z }, sim) };
+  battleAcc = 0; battleEndT = 0;
+  const mt = myTeam();
+  if (!sim.alive(mt) && !sim.alive(1 - mt)) say('둘 다 붕어빵이 없어요!', 'warn');
+  else if (!sim.alive(mt)) say('내 붕어빵이 하나도 없어요…', 'bad');
+  else if (!sim.alive(1 - mt)) say('상대 붕어빵이 하나도 없어요!', 'good');
+}
+function disposeBattle() { if (battle) { battle.view.dispose(); battle = null; } }
 
 /* =========================================================
    네트워크
@@ -632,6 +721,8 @@ function netSend() {
     link.send({
       t: 'tick', ph: phase, tl: Math.round(tl * 100) / 100, cd: Math.round(cd * 100) / 100,
       rd: [me.ready, opp.ready], hn: me.name, me: summary(me),
+      md: [cfg.battle ? 1 : 0, cfg.fastCust ? 1 : 0, cfg.fastCook ? 1 : 0],
+      bt: (phase === 'battle' || phase === 'end') ? battleInit : null, br: phase === 'end' ? bres : null,
       cs: custs.map(c => [c.id, c.slot, c.model, c.side, c.o.pat, c.o.cho, c.st, c.by, Math.round(c.pr * 100)])
     });
   } else if (role === 'guest') {
@@ -650,7 +741,7 @@ function onHostData(d) {
     if (phase === 'play' && c && c.st === 'wait') {
       const r = hostServe(1, c); link.send({ t: 'srvR', c: c.id, ok: 1, n: r.n, tip: r.tip }); oppSale(c.id);
     } else link.send({ t: 'srvR', c: d.c, ok: 0 });
-  }
+  } else if (d.t === 'fx') oppFx(d);
 }
 const ST = new Set(['walk', 'wait', 'srv', 'gone', 'bye']);
 function onGuestData(d) {
@@ -660,6 +751,12 @@ function onGuestData(d) {
     opp.name = cleanName(d.hn); opp.on = true; opp.ready = !!(d.rd && d.rd[0]);
     applySummary(opp, d.me);
     tl = +d.tl || 0; cd = +d.cd || 0;
+    if (Array.isArray(d.md)) {
+      const nb = !!d.md[0], nc = !!d.md[1], nk = !!d.md[2];
+      if (nb !== cfg.battle || nc !== cfg.fastCust || nk !== cfg.fastCook) { cfg.battle = nb; cfg.fastCust = nc; cfg.fastCook = nk; applyModeUI(); }
+    }
+    if (d.bt && typeof d.bt === 'object') pendingBt = { seed: (+d.bt.seed) >>> 0, r0: String(d.bt.r0 || '').slice(0, MAX_ARMY * 2), r1: String(d.bt.r1 || '').slice(0, MAX_ARMY * 2) };
+    if (d.br && typeof d.br === 'object') bres = { w: clamp(d.br.w | 0, -1, 1), a: [Array.isArray(d.br.a) ? d.br.a[0] | 0 : 0, Array.isArray(d.br.a) ? d.br.a[1] | 0 : 0] };
     const prev = new Map(custs.map(c => [c.id, c]));
     custs = (Array.isArray(d.cs) ? d.cs : []).filter(a => Array.isArray(a) && ST.has(a[6])).map(a => {
       const c = { id: a[0] | 0, slot: clamp(a[1] | 0, 0, SLOTS - 1), model: clamp(a[2] | 0, 0, MODEL_FILES.length - 1), side: a[3] < 0 ? -1 : 1,
@@ -669,9 +766,12 @@ function onGuestData(d) {
       if (c.st === 'srv' && c.by === 0 && (!p || p.st !== 'srv')) oppSale(c.id);
       return c;
     });
-    if (typeof d.ph === 'string' && d.ph !== phase && ['lobby', 'count', 'play', 'end'].includes(d.ph)) enterPhase(d.ph);
+    if (typeof d.ph === 'string' && d.ph !== phase && ['lobby', 'count', 'play', 'battle', 'end'].includes(d.ph)) enterPhase(d.ph);
+    if ((phase === 'battle' || phase === 'end') && !battle && pendingBt) startBattle();
+    if (phase === 'end') renderResult();
     updateLobby();
   } else if (d.t === 'srvR') resolvePending(d);
+  else if (d.t === 'fx') oppFx(d);
   else if (d.t === 'full') { leaveToMenu('방이 이미 꽉 찼어요 (2명까지)'); }
 }
 
@@ -680,7 +780,7 @@ function onLinkLost() {
   if (role === 'guest') return leaveToMenu('방장과 연결이 끊겼어요');
   if (!opp.on) return;
   opp.on = false; opp.ready = false; say('상대가 나갔어요', 'bad');
-  if (phase === 'play' || phase === 'count') { oppLeft = true; enterPhase('end'); }
+  if (phase === 'play' || phase === 'count' || phase === 'battle') { oppLeft = true; enterPhase('end'); }
   else updateLobby();
 }
 function startHost() {
@@ -707,12 +807,13 @@ function startGuest(code) {
   link.on('error', e => { if (!link.connected) leaveToMenu(e); });
 }
 function startSolo() {
-  role = 'solo'; opp.on = true; opp.name = '로봇'; bot = newBot();
-  enterPhase('count');
+  role = 'solo'; opp.on = true; opp.ready = true; opp.name = '로봇'; bot = newBot();
+  phase = 'lobby'; updateScreens();
 }
 function leaveToMenu(err = '') {
   if (link) { const l = link; link = null; l.close(); }
   role = null; phase = 'menu'; custs = []; bot = null; me.pending = null; me.ready = false;
+  disposeBattle(); bres = null; battleInit = null; pendingBt = null;
   Object.assign(opp, { on: false, ready: false, money: 0, sold: 0, gold: 0, burnt: 0, ml: 'cccccccc' });
   resetMe();
   $('menuErr').textContent = err || '';
@@ -727,8 +828,11 @@ function authUpdate(dt) {
   if (phase === 'count') { cd -= dt; if (cd <= 0) { cd = 0; enterPhase('play'); } }
   else if (phase === 'play') {
     tl -= dt;
-    spawnT -= dt; if (spawnT <= 0) { spawnCustomer(); spawnT = tl < 60 ? rnd(2.2, 4.5) : rnd(2.8, 6); }
-    if (tl <= 0) { tl = 0; enterPhase('end'); }
+    spawnT -= dt; if (!cfg.battle && spawnT <= 0) { spawnCustomer(); spawnT = (tl < 60 ? rnd(2.2, 4.5) : rnd(2.8, 6)) / custMul(); }
+    if (tl <= 0) { tl = 0; enterPhase(cfg.battle ? 'battle' : 'end'); }
+  } else if (phase === 'battle' && battle && battle.sim.done) {
+    battleEndT += dt;
+    if (battleEndT > 2.5) { const sm = battle.sim; bres = { w: sm.winner, a: [sm.alive(0), sm.alive(1)] }; enterPhase('end'); }
   }
   for (const c of custs) {
     c.t += dt;
@@ -750,9 +854,10 @@ function guestUpdate(dt) {
 const _v = new THREE.Vector3();
 function updateMe(dt) {
   if (phase !== 'play') return;
+  const h = dt * cookMul();
   me.molds.forEach((m, i) => {
-    if (m.st === 'open' && m.layers >= 1) m.a += dt;
-    else if (m.st === 'cook') { if (m.down) m.b += dt; else m.a += dt; }
+    if (m.st === 'open' && m.layers >= 1) m.a += h;
+    else if (m.st === 'cook') { if (m.down) m.b += h; else m.a += h; }
     else return;
     const mx = Math.max(m.a, m.b);
     myStall.machine.molds[i].base.getWorldPosition(_v);
@@ -798,8 +903,14 @@ function updateVisuals(dt, T) {
   updateMachineVis(myStall.machine, me.rot, i => me.molds[i], dt, T, true);
   oppRotVis += (opp.rot - oppRotVis) * Math.min(1, dt * 8);
   updateMachineVis(oppStall.machine, oppRotVis, oppMold, dt, T, false);
-  const total = me.inv.pat + me.inv.cho; myStall.buns.forEach((b, k) => { b.visible = k < total; });
-  if (oppStall.sign) drawSign(oppStall.sign, opp.on ? opp.name : '빈 가게', opp.money);
+  const total = cfg.battle ? me.buns.length : me.inv.pat + me.inv.cho; myStall.buns.forEach((b, k) => { b.visible = k < total; });
+  if (battle) battle.view.update(dt);
+  for (let i = pillars.length - 1; i >= 0; i--) {
+    const pl = pillars[i]; pl.life -= dt;
+    if (pl.life <= 0) { scene.remove(pl.m); pl.m.geometry.dispose(); pl.m.material.dispose(); pillars.splice(i, 1); continue; }
+    const k = pl.life / pl.max; pl.m.material.opacity = 0.85 * k; pl.m.scale.set(1 + (1 - k) * 1.5, 1, 1 + (1 - k) * 1.5); pl.m.rotation.y += dt * 3;
+  }
+  if (oppStall.sign) drawSign(oppStall.sign, opp.on ? opp.name : '빈 가게', cfg.battle ? `붕어빵 ${opp.bn}개` : won(opp.money));
   if (vendor && vendor.mixer) vendor.mixer.update(dt);
   // 손님
   if (modelsReady) {
@@ -902,18 +1013,32 @@ function floatAt(id, text, cls) {
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function showScreen(id) { for (const s of ['menu', 'lobby', 'result']) $(s).hidden = s !== id; }
 function updateScreens() {
-  const inGame = phase === 'count' || phase === 'play' || phase === 'end';
+  const inGame = phase === 'count' || phase === 'play' || phase === 'battle' || phase === 'end';
   $('hud').hidden = !inGame; $('controls').hidden = phase !== 'play';
   showScreen(phase === 'menu' ? 'menu' : phase === 'lobby' ? 'lobby' : phase === 'end' ? 'result' : null);
-  $('count').hidden = phase !== 'count';
+  $('count').hidden = phase !== 'count' && phase !== 'battle';
   if (phase === 'end') renderResult();
   if (phase === 'lobby') updateLobby();
   layout();
 }
 function updateLobby() {
   if (phase === 'lobby') {
+    const solo = role === 'solo';
+    $('lTitle').textContent = solo ? '혼자 연습' : '대기실';
+    $('lCodeBox').hidden = solo;
     $('lCode').textContent = roomCode || '····';
     $('bCopy').hidden = !roomCode || role !== 'host';
+    renderModes();
+    if (solo) {
+      const ul = $('lPlayers'); ul.textContent = '';
+      for (const [n, t] of [[me.name + ' (나)', ''], ['로봇 사장님', '컴퓨터']]) {
+        const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('em');
+        a.textContent = n; b.textContent = t; li.append(a, b); ul.appendChild(li);
+      }
+      $('bReady').disabled = !modelsReady; $('bReady').textContent = '시작'; $('bReady').classList.remove('on');
+      $('lobbyMsg').textContent = modelsReady ? '' : '캐릭터 불러오는 중…';
+      return;
+    }
     const rows = [
       { name: me.name + ' (나)', st: me.ready ? '준비 완료' : '준비 전', ok: me.ready },
       opp.on ? { name: opp.name, st: opp.ready ? '준비 완료' : '준비 전', ok: opp.ready } : { name: '상대를 기다리는 중…', st: '', ok: false }
@@ -934,6 +1059,7 @@ function updateLobby() {
   if (phase === 'end') renderResult();
 }
 function renderResult() {
+  if (cfg.battle) return renderBattleResult();
   const win = me.money > opp.money, lose = me.money < opp.money;
   $('rTitle').textContent = oppLeft ? '상대가 나갔어요' : win ? '승리!' : lose ? '패배…' : '무승부';
   const box = $('rStats'); box.textContent = '';
@@ -950,21 +1076,58 @@ function renderResult() {
   $('bAgain').classList.toggle('on', me.ready);
   $('rMsg').textContent = role === 'solo' ? '' : !canAgain ? '상대와 연결이 끊겼어요' : opp.ready ? `${opp.name}님이 한 판 더 하고 싶어 해요!` : '';
 }
+function renderBattleResult() {
+  const mt = myTeam(), w = bres ? bres.w : null;
+  $('rTitle').textContent = oppLeft ? '상대가 나갔어요' : w === null ? '결과 기다리는 중…' : w === mt ? '승리!' : w === -1 ? '무승부' : '패배…';
+  const box = $('rStats'); box.textContent = '';
+  const rows = [[me.name + ' (나)', Math.min(me.buns.length, MAX_ARMY), bestGrade(me), me.burnt, mt], [opp.name, Math.min(opp.bn, MAX_ARMY), opp.bg, opp.burnt, 1 - mt]];
+  for (const [nm, n, bg, bu, team] of rows) {
+    const d = document.createElement('div'); if (!oppLeft && w === team) d.className = 'win';
+    const s = document.createElement('small'); s.textContent = nm;
+    const st = document.createElement('strong'); st.textContent = `${n}마리 출전`;
+    const pp = document.createElement('p');
+    pp.textContent = `최고 ${bg >= 0 ? GRADES[bg] : '-'} · 생존 ${bres ? bres.a[team] : '-'} · 탄 것 ${bu}`;
+    d.append(s, st, pp); box.appendChild(d);
+  }
+  const canAgain = role === 'solo' || (link && link.connected);
+  $('bAgain').disabled = !canAgain;
+  $('bAgain').textContent = me.ready ? '상대를 기다리는 중… (취소)' : '다시 하기';
+  $('bAgain').classList.toggle('on', me.ready);
+  $('rMsg').textContent = role === 'solo' ? '' : !canAgain ? '상대와 연결이 끊겼어요' : opp.ready ? `${opp.name}님이 한 판 더 하고 싶어 해요!` : '';
+}
+function hudVals() {
+  if (!cfg.battle) return [won(me.money), won(opp.money), me.money - opp.money];
+  if ((phase === 'battle' || phase === 'end') && battle) {
+    const sm = battle.sim, mt = myTeam(), a = sm.alive(mt), b = sm.alive(1 - mt);
+    return [`남은 ${a}마리`, `남은 ${b}마리`, a - b];
+  }
+  const bm = bestGrade(me), bo = opp.bg;
+  return [`${me.buns.length}개${bm >= 0 ? ' · 최고 ' + GRADES[bm] : ''}`, `${opp.bn}개${bo >= 0 ? ' · 최고 ' + GRADES[bo] : ''}`, me.buns.length - opp.bn];
+}
 let hudKey = '';
 function updateHUD() {
   if ($('hud').hidden) return;
-  const key = [me.name, me.money, opp.name, opp.money, Math.ceil(tl), phase].join('|');
+  const [mv, ov, diff] = hudVals();
+  const bt = battle ? Math.max(0, BLIMIT - Math.max(0, battle.sim.t - BINTRO)) : 0;
+  const shownT = phase === 'battle' || (phase === 'end' && cfg.battle && battle) ? bt : tl;
+  const key = [me.name, mv, opp.name, ov, Math.ceil(shownT), phase].join('|');
   if (key !== hudKey) {
     hudKey = key;
-    $('hMeName').textContent = me.name; $('hMeMoney').textContent = won(me.money);
-    $('hOppName').textContent = opp.name; $('hOppMoney').textContent = won(opp.money);
-    $('hTime').textContent = fmtT(Math.ceil(tl));
-    $('hTime').classList.toggle('low', phase === 'play' && tl <= 10);
-    document.querySelector('.card.me').classList.toggle('lead', me.money > opp.money);
-    document.querySelector('.card.opp').classList.toggle('lead', opp.money > me.money);
+    $('hMeName').textContent = me.name; $('hMeMoney').textContent = mv;
+    $('hOppName').textContent = opp.name; $('hOppMoney').textContent = ov;
+    $('hTime').textContent = fmtT(Math.ceil(shownT));
+    $('hTime').classList.toggle('low', (phase === 'play' || phase === 'battle') && shownT <= 10);
+    document.querySelector('.card.me').classList.toggle('lead', diff > 0);
+    document.querySelector('.card.opp').classList.toggle('lead', diff < 0);
+  }
+  if (phase === 'battle') {
+    const intro = !battle || battle.sim.t < BINTRO;
+    $('count').hidden = !intro;
+    if (intro) $('count').textContent = '패싸움!';
   }
   if (phase === 'play') {
-    $('cPat').textContent = me.inv.pat; $('cCho').textContent = me.inv.cho;
+    if (cfg.battle) { let k = 0; for (const b of me.buns) if (b.t === 'k') k++; $('cPat').textContent = k; $('cCho').textContent = me.buns.length - k; }
+    else { $('cPat').textContent = me.inv.pat; $('cCho').textContent = me.inv.cho; }
     const hn = statusOf()[1];
     for (const b of toolBtns) { const k = b.dataset.act; b.classList.toggle('hint', hn === k || (hn === 'fill' && (k === 'cho' || k === 'pat'))); }
     const s = Math.ceil(tl); if (s <= 10 && s > 0 && s !== lastTick) { lastTick = s; sfx.tick(); }
@@ -977,6 +1140,8 @@ function updateHUD() {
 let lastTick = 0;
 
 /* ---------- 카메라 맞추기 ---------- */
+const camGoal = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, camLook = new THREE.Vector3();
+let camInit = false;
 function layout() {
   const W = innerWidth, H = innerHeight;
   renderer.setSize(W, H, false);
@@ -985,8 +1150,12 @@ function layout() {
   spacing = asp < 1 ? 1.08 : HOST_SPACING;
   const ext = 1.5 * spacing + 0.45;
   const cz = Math.max(2.9, 1.25 / t + 0.3, STREET_Z + ext / t);
-  camera.position.set(0, 1.7 + cz * 0.72, cz);
-  camera.lookAt(0, 0.7, -2.4);
+  if (phase === 'battle' || (phase === 'end' && cfg.battle && battle)) {
+    const d = clamp(6.2 / t, 6, 13);                 // 패싸움: 길 전체가 보이게 위에서 내려다보기
+    camGoal.look.set(0, 0.2, STREET_Z - 0.3); camGoal.pos.set(0, 0.2 + d * 0.9, STREET_Z - 0.3 + d * 0.42);
+  } else { camGoal.pos.set(0, 1.7 + cz * 0.72, cz); camGoal.look.set(0, 0.7, -2.4); }
+  if (!camInit) { camera.position.copy(camGoal.pos); camLook.copy(camGoal.look); camInit = true; }
+  camera.lookAt(camLook);
   const top = $('hud').hidden ? 0 : $('hud').offsetHeight;
   const bottom = $('controls').hidden ? 0 : $('controls').offsetHeight;
   const yc = (top + (H - bottom)) / 2;
@@ -1065,7 +1234,54 @@ $('bSolo').addEventListener('click', () => {
   if (!modelsReady) { $('menuErr').textContent = '캐릭터를 불러오는 중이에요. 잠시만요!'; return; }
   startSolo();
 });
-$('bReady').addEventListener('click', () => { audioInit(); me.ready = !me.ready; sfx.beep(); updateLobby(); netSend(); });
+$('bReady').addEventListener('click', () => {
+  audioInit();
+  if (role === 'solo') { if (modelsReady) enterPhase('count'); return; }
+  me.ready = !me.ready; sfx.beep(); updateLobby(); netSend();
+});
+for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
+  if (role === 'guest') return;
+  cfg.battle = b.dataset.mode === 'battle'; sfx.tick(); applyModeUI(); renderModes(); netSend(); saveCfg();
+});
+for (const b of document.querySelectorAll('[data-opt]')) b.addEventListener('click', () => {
+  if (role === 'guest') return;
+  cfg[b.dataset.opt] = !cfg[b.dataset.opt]; sfx.tick(); renderModes(); netSend(); saveCfg();
+});
+function saveCfg() { try { localStorage.setItem('bb.cfg', JSON.stringify(cfg)); } catch (_) {} }
+try { const c = JSON.parse(localStorage.getItem('bb.cfg') || 'null'); if (c) for (const k of Object.keys(cfg)) cfg[k] = !!c[k]; } catch (_) {}
+function renderModes() {
+  const canEdit = role !== 'guest';
+  for (const b of document.querySelectorAll('[data-mode]')) { b.classList.toggle('on', (b.dataset.mode === 'battle') === cfg.battle); b.disabled = !canEdit; }
+  for (const b of document.querySelectorAll('[data-opt]')) {
+    const k = b.dataset.opt, on = cfg[k] && !(k === 'fastCust' && cfg.battle);
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.disabled = !canEdit || (k === 'fastCust' && cfg.battle);
+  }
+  $('modeDesc').textContent = cfg.battle
+    ? '기사·마법 파우더로 구워 FFF~SSS 등급 뽑기! 시간이 끝나면 만든 붕어빵끼리 패싸움, 이긴 쪽이 승리'
+    : '손님에게 붕어빵을 더 많이 판 사람이 승리';
+  $('modeNote').textContent = !canEdit ? '게임 방식은 방장이 정해요' : cfg.battle ? '대전 모드엔 손님이 없어서 손님 2배속은 쓰지 않아요' : '';
+}
+// 게임 방식에 따라 도구 이름·색 바꾸기
+const bottleSvg = (c, cap, mark) => `<path d="M21 4h6l2 9H19z" fill="${cap}"/><rect x="15" y="13" width="18" height="30" rx="4" fill="${c}"/><rect x="15" y="15" width="18" height="4" fill="#fff"/>` +
+  (mark === 'k' ? '<path d="M24 24l6 3v5c0 4-3 6-6 7-3-1-6-3-6-7v-5z" fill="#fff"/>'
+    : mark === 'm' ? '<path d="M24 23l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z" fill="#fff"/>'
+    : `<circle cx="24" cy="31" r="5" fill="#fff"/><circle cx="24" cy="31" r="2.5" fill="${c}"/>`);
+function applyModeUI() {
+  const b = cfg.battle;
+  const cols = b ? { pat: ['#c9d3e0', '#7d8796'], cho: ['#9b5cff', '#4a1f9e'] } : { pat: ['#6b2420', '#3a100e'], cho: ['#ffd23f', '#e9a400'] };
+  MAT.pat.color.set(b ? '#c9d3e0' : '#5a1d1a'); MAT.cho.color.set(b ? '#9b5cff' : '#ffd23f');
+  for (const k of ['pat', 'cho']) {
+    const btn = document.querySelector(`#controls [data-act="${k}"]`);
+    btn.querySelector('span').textContent = fillName(k);
+    btn.querySelector('svg').innerHTML = bottleSvg(cols[k][0], cols[k][1], b ? (k === 'pat' ? 'k' : 'm') : '');
+    btn.setAttribute('aria-label', fillName(k) + (k === 'pat' ? ' (R)' : ' (E)'));
+  }
+  $('tPatLbl').textContent = b ? '기사' : '팥'; $('tChoLbl').textContent = b ? '마법' : '슈';
+  $('tPatDot').setAttribute('fill', cols.pat[0]); $('tChoDot').setAttribute('fill', cols.cho[0]);
+  document.body.classList.toggle('battle', b);
+}
+applyModeUI();
 $('bLeave').addEventListener('click', () => leaveToMenu());
 $('bLeave2').addEventListener('click', () => leaveToMenu());
 $('bAgain').addEventListener('click', () => {
@@ -1089,6 +1305,7 @@ function simulate(dt) {
     const h = Math.min(0.05, dt); dt -= h;
     if (isAuth()) authUpdate(h); else if (role === 'guest') guestUpdate(h);
     updateMe(h);
+    if (battle && (phase === 'battle' || phase === 'end')) { battleAcc += h; while (battleAcc >= BDT) { battle.sim.step(); battleAcc -= BDT; } }
     netT += h; if (netT >= 0.1) { netT = 0; netSend(); }
   }
   if (link && opp.on && phase !== 'menu' && lastRecv && performance.now() - lastRecv > 10000) onLinkLost();
@@ -1099,6 +1316,8 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   updateVisuals(dt, now / 1000);
+  const ck = Math.min(1, dt * 2.5);
+  camera.position.lerp(camGoal.pos, ck); camLook.lerp(camGoal.look, ck); camera.lookAt(camLook);
   renderer.render(scene, camera);
   updateLabels(); updateHUD();
   requestAnimationFrame(loop);
@@ -1108,6 +1327,6 @@ requestAnimationFrame(loop);
 loadModels().then(() => { if (phase === 'lobby') updateLobby(); });
 // 개발용: 콘솔에서 window.__bb 로 상태 확인 · 시간 빨리 감기
 window.__bb = {
-  get state() { return { phase, role, tl, me, opp, custs }; }, get vendor() { return vendor; }, THREE, camera, act, sellLocal, enterPhase,
+  get state() { return { phase, role, tl, me, opp, custs, cfg, bres, battle }; }, get vendor() { return vendor; }, THREE, camera, act, sellLocal, enterPhase, gradeReveal,
   step(sec) { for (let t = 0; t < sec; t += 0.05) { simulate(0.05); updateVisuals(0.05, performance.now() / 1000 + t); } }
 };

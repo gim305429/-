@@ -128,3 +128,45 @@ details b{font-weight:400;color:var(--gold)}
 #rStats small{display:block;opacity:.7;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rStats strong{display:block;font-weight:400;font-size:24px;color:var(--gold)}
 #rStats p{margin:4px 0 0;font-size:13px;opacity:.8}
+
+/* 게임 방식 · 옵션 */
+.modes{display:flex;flex-direction:column;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(255,255,255,.06);padding:4px;border-radius:14px}
+.seg button{border:0;border-radius:10px;padding:11px 6px;font-size:17px;background:transparent;color:#fff;cursor:pointer}
+.seg button.on{background:var(--gold);color:#2a1608}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid rgba(255,255,255,.2);background:transparent;color:#fff;border-radius:12px;padding:10px 6px;font-size:15px;cursor:pointer;min-height:44px}
+.opt i{width:34px;height:20px;border-radius:10px;background:rgba(255,255,255,.22);position:relative;flex:none;transition:background .15s}
+.opt i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.opt.on{border-color:#7ee06a}.opt.on i{background:#4fbf4a}.opt.on i::after{left:16px}
+.seg button:disabled,.opt:disabled{opacity:.5;cursor:default}
+.note{margin:0;min-height:1em;text-align:center;font-size:13px;opacity:.65}
+.sub.small{font-size:14px}
+.mode-help{margin:6px 0 0;opacity:.85}
+.mode-help b{font-weight:400;color:var(--gold)}
+
+/* S급 이상 등장 연출 */
+#impact{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--gc:#ffc531}
+#impact .burst{position:absolute;inset:-25%;background:radial-gradient(circle,var(--gc) 0%,transparent 55%);opacity:0}
+#impact .g{position:relative;font-weight:400;font-size:min(28vw,190px);line-height:1;color:var(--gc);-webkit-text-stroke:4px rgba(0,0,0,.55);text-shadow:0 0 30px var(--gc),0 8px 0 rgba(0,0,0,.4);opacity:0}
+#impact .n{position:relative;font-size:clamp(17px,4vw,26px);background:rgba(10,15,36,.85);padding:6px 16px;border-radius:999px;margin-top:10px;opacity:0;white-space:nowrap}
+#impact.play .burst{animation:burst 1.3s ease-out forwards}
+#impact.play .g{animation:rankIn 1.4s cubic-bezier(.2,1.6,.4,1) forwards}
+#impact.play .n{animation:fadeUp 1.4s ease-out .15s forwards}
+#impact.lv1.play .g,#impact.lv1.play .n{animation-duration:1.8s}
+#impact.lv2 .g{background:linear-gradient(90deg,#ff5e5e,#ffd35e,#6bff8a,#5ec8ff,#c76bff,#ff5e5e);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:3px rgba(255,255,255,.7);text-shadow:none;filter:drop-shadow(0 0 24px #fff)}
+#impact.lv2.play .g{animation:rankIn 2.4s cubic-bezier(.2,1.6,.4,1) forwards,rainbow .6s linear infinite}
+#impact.lv2.play .n{animation-duration:2.4s}
+#impact.lv2.play .burst{animation:burst 1.3s ease-out 2 forwards;background:radial-gradient(circle,#fff 0%,#ffd35e 20%,#c76bff 40%,transparent 60%)}
+@keyframes rankIn{0%{opacity:0;transform:scale(3) rotate(-8deg)}18%{opacity:1;transform:scale(.9) rotate(0)}28%{transform:scale(1.05)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.15)}}
+@keyframes burst{0%{opacity:0;transform:scale(.3)}15%{opacity:.9}100%{opacity:0;transform:scale(1.4)}}
+@keyframes fadeUp{0%{opacity:0;transform:translateY(10px)}15%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+@keyframes rainbow{to{background-position:200% 0}}
+#impact .conf{position:absolute;left:50%;top:50%}
+#impact .conf i{position:absolute;width:10px;height:16px;border-radius:2px;background:var(--c);opacity:0}
+#impact.play .conf i{animation:conf 1.4s ease-out forwards}
+@keyframes conf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(540deg)}}
+#gl.shake1{animation:shk .45s}
+#gl.shake2{animation:shk .45s 3}
+@keyframes shk{0%,100%{transform:none}20%{transform:translate(-10px,6px)}40%{transform:translate(9px,-7px)}60%{transform:translate(-7px,-5px)}80%{transform:translate(6px,7px)}}
+@media (prefers-reduced-motion:reduce){#gl.shake1,#gl.shake2{animation:none}#impact .conf{display:none}}

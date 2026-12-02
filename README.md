@@ -109,6 +109,8 @@
 - 주소: `https://gim305429.github.io/-/bungeoppang/` (GitHub Pages가 켜져 있을 때)
 - **멀티플레이**: 한 기기에 한 명. `방 만들기` → 4자리 방 코드나 초대 링크(`?room=코드`)를 보내고, 둘 다 준비하면 시작해요. 방장 브라우저가 손님·시간·판매 판정을 맡아요(PeerJS·WebRTC)
 - **혼자 연습**: 컴퓨터(로봇 사장님)와 대결
+- **게임 방식**: `장사 대결`(손님에게 더 많이 판 사람 승리) / `붕어빵 대전`(기사·마법 파우더로 구운 붕어빵에 FFF~SSS 등급이 랜덤으로 붙고, 시간이 끝나면 만든 붕어빵끼리 AI 패싸움)
+- **옵션**: `손님 2배속`, `굽기 2배속` (따로 또는 같이 켜기)
 - 회전 원판 위 무쇠 틀 8개: 장대로 열기 → 반죽 → 슈크림/팥 → 반죽 → 장대로 닫기 → 뒤집기 → 꺼내기. 너무 오래 두면 타요
 - 손님은 3D 캐릭터(KayKit·Quaternius, CC0)가 걸어와서 주문해요. 같은 손님은 먼저 준 사람이 가져가요
 - PC(키보드·마우스)와 휴대폰(터치) 모두 지원
@@ -125,6 +127,6 @@
 
 ## 파일
 
-- `bungeoppang/src/main.js` 3D 장면·규칙·손님·컴퓨터 상대·동기화 · `bungeoppang/src/net.js` 방 코드 연결 · `bungeoppang/src/config.js` PeerJS·TURN 설정
+- `bungeoppang/src/main.js` 3D 장면·규칙·손님·컴퓨터 상대·동기화 · `bungeoppang/src/battle.js` 등급 뽑기·패싸움 · `bungeoppang/src/net.js` 방 코드 연결 · `bungeoppang/src/config.js` PeerJS·TURN 설정
 - `bungeoppang/models/` 손님·가게 주인 3D 캐릭터 (출처는 `models/CREDITS.md`)
 - `bungeoppang/lib/` three.js r160 · GLTFLoader · PeerJS 1.5.4

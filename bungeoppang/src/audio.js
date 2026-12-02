@@ -45,5 +45,20 @@ export const sfx = {
   burn: () => tone(110, 0.3, 'sawtooth', 0.07, 70),
   beep: () => tone(660, 0.1, 'sine', 0.12),
   go: () => tone(990, 0.35, 'triangle', 0.15),
-  fan: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.12), i * 120))
+  fan: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.12), i * 120)),
+  // 붕어빵 대전
+  hit: (crit) => { noise(0.06, crit ? 0.1 : 0.05, 1800); tone(crit ? 220 : 300, 0.06, 'square', 0.04, 120); },
+  zap: () => tone(900, 0.08, 'sine', 0.04, 1600),
+  swoosh: () => noise(0.25, 0.07, 800),
+  whistle: () => tone(1400, 0.6, 'sine', 0.05, 300),
+  boom: () => { noise(0.5, 0.15, 200); tone(90, 0.4, 'sawtooth', 0.08, 40); },
+  revive: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'triangle', 0.08), i * 70)),
+  pop: () => tone(500, 0.07, 'sine', 0.05, 200),
+  rank: (lv) => {
+    const seq = [[523, 659, 784, 1047], [523, 659, 784, 1047, 1319], [392, 523, 659, 784, 1047, 1319, 1568, 2093]][lv] || [523];
+    const gap = lv === 2 ? 70 : 90;
+    seq.forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.12), i * gap));
+    setTimeout(() => noise(0.6, 0.06, 4000), seq.length * gap);
+    if (lv === 2) setTimeout(() => [1047, 1319, 1568, 2093].forEach(f => tone(f, 0.9, 'sine', 0.05)), seq.length * gap + 100);
+  }
 };
