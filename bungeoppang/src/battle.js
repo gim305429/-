@@ -5,19 +5,35 @@
 // - 3D 표시: 기사 붕어빵 · 마법사 붕어빵, 등급 표시, 체력바, 마법탄 · 회전베기 · 메테오 연출
 
 /* ================= 등급 ================= */
-export const GRADES = ['FFF', 'FF', 'F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
-// 확률(%) — A급부터 확 낮아져요. 합계 100
-export const GRADE_W = [6, 9, 13, 15, 16, 15, 13, 6, 4, 2, 1];
-export const GRADE_COLOR = ['#6b5a4a', '#8a6f52', '#a8865c', '#9aa4b0', '#5fb3a8', '#62c46a', '#4f9dff', '#b06bff', '#ffc531', '#ff6fb5', '#ffffff'];
-export const S_RANK = 8; // S급 이상
-const HPM = [0.5, 0.6, 0.72, 0.85, 1.0, 1.15, 1.32, 1.55, 1.85, 2.2, 2.7];
-const ATM = [0.6, 0.68, 0.77, 0.87, 1.0, 1.12, 1.26, 1.45, 1.7, 2.0, 2.4];
+// 낮은 등급 → 높은 등급 (F단계만 글자가 많을수록 약해요: F > FF > FFF)
+export const GRADES = ['FFF', 'FF', 'F', 'D', 'DD', 'DDD', 'C', 'CC', 'CCC', 'B', 'BB', 'BBB', 'A', 'AA', 'AAA', 'S', 'SS', 'SSS'];
+// 확률(%) — D부터 위로는 등급이 오를수록 계속 줄어요. 합계 100
+export const GRADE_W = [6, 7, 9.5, 10, 10, 10, 9.5, 8.5, 7.5, 5.5, 4.5, 3.5, 2.5, 2, 1.5, 1.4, 0.8, 0.3];
+export const GRADE_COLOR = [
+  '#5a4a3d', '#6e5a48', '#86705a',   // F
+  '#7f9aa6', '#6fa8b0', '#5fb3a8',   // D
+  '#6cbf6a', '#55c65f', '#3fd157',   // C
+  '#6aa8ff', '#4f95ff', '#3a7dff',   // B
+  '#c08cff', '#a86bff', '#9047ff',   // A
+  '#ffc531', '#ff6fb5', '#ffffff'    // S (SSS는 무지개)
+];
+export const A_RANK = 12;   // A급 이상
+export const S_RANK = 15;   // S급 이상
+const SS_RANK = 16, SSS_RANK = 17;
+// 체력·공격력 배율 (C = 1). S부터 크게 뛰어요
+const HPM = [0.50, 0.56, 0.62, 0.80, 0.86, 0.92, 1.00, 1.07, 1.14, 1.25, 1.33, 1.42, 1.55, 1.65, 1.78, 3.0, 4.0, 5.5];
+const ATM = [0.60, 0.65, 0.70, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.18, 1.24, 1.31, 1.40, 1.48, 1.58, 2.4, 3.0, 4.0];
+export const GOLDEN_UP = 0.25; // 황금으로 구우면 25% 확률로 한 등급 업
 export const MAX_ARMY = 40;
 
 export function rollGrade(rand = Math.random) {
   let r = rand() * 100;
   for (let i = 0; i < GRADE_W.length; i++) { r -= GRADE_W[i]; if (r < 0) return i; }
   return 0;
+}
+export function goldenRoll(rand = Math.random) {
+  const g = rollGrade(rand);
+  return rand() < GOLDEN_UP ? Math.min(g + 1, GRADES.length - 1) : g;
 }
 export const typeName = t => (t === 'k' ? '기사 붕어빵' : '마법사 붕어빵');
 export function abilityText(t, g) {
@@ -28,13 +44,13 @@ export function abilityText(t, g) {
 
 // 명단 ↔ 짧은 문자열 ("k7m3…": 종류 + 등급 한 글자)
 export function encodeRoster(buns) {
-  return best(buns).map(b => b.t + b.g.toString(16)).join('');
+  return best(buns).map(b => b.t + b.g.toString(36)).join('');
 }
 export function decodeRoster(s) {
   const out = [];
   if (typeof s !== 'string') return out;
   for (let i = 0; i + 1 < s.length && out.length < MAX_ARMY; i += 2) {
-    const t = s[i], g = parseInt(s[i + 1], 16);
+    const t = s[i], g = parseInt(s[i + 1], 36);
     if ((t === 'k' || t === 'm') && g >= 0 && g < GRADES.length) out.push({ t, g });
   }
   return out;
@@ -72,9 +88,9 @@ export class BattleSim {
         id: this.units.length, team, t: b.t, g,
         x: (col - (inRow - 1) / 2) * 0.6, z: sgn * (0.75 + row * 0.38),
         max: (k ? 170 : 105) * HPM[g], atk: (k ? 11 : 13) * ATM[g],
-        range: k ? 0.62 : 2.8, spd: k ? 1.5 + g * 0.04 : 1.15 + g * 0.03,
+        range: k ? 0.62 : 2.8, spd: k ? 1.5 + g * 0.025 : 1.15 + g * 0.018,
         cd: 0.3 + this.rand() * 0.5, spT: 1.5, heT: 2.5, meT: 3,
-        rev: k && g >= 10 ? 1 : 0, alive: true, fx: 0, fz: -sgn, mv: 0
+        rev: k && g >= SSS_RANK ? 1 : 0, alive: true, fx: 0, fz: -sgn, mv: 0
       };
       u.hp = u.max;
       this.units.push(u);
@@ -110,7 +126,7 @@ export class BattleSim {
       const d = Math.sqrt(bd);
       u.fx = tg.x - u.x; u.fz = tg.z - u.z;
       if (u.t === 'k') {
-        if (u.g >= 9 && u.spT <= 0 && d < 1.4) {          // SS+ 기사: 회전베기
+        if (u.g >= SS_RANK && u.spT <= 0 && d < 1.4) {          // SS+ 기사: 회전베기
           u.spT = 4; this.ev.push({ k: 'spin', id: u.id });
           for (const e of U) {
             if (!e.alive || e.team === u.team) continue;
@@ -119,12 +135,12 @@ export class BattleSim {
           }
         }
       } else {
-        if (u.g >= 9 && u.heT <= 0) {                       // SS+ 마법사: 치유
+        if (u.g >= SS_RANK && u.heT <= 0) {                       // SS+ 마법사: 치유
           let w = null, wr = 0.85;
           for (const a of U) if (a.alive && a.team === u.team) { const r = a.hp / a.max; if (r < wr) { wr = r; w = a; } }
           if (w) { u.heT = 5; w.hp = Math.min(w.max, w.hp + u.atk * 2.2); this.ev.push({ k: 'heal', id: w.id }); }
         }
-        if (u.g >= 10 && u.meT <= 0) {                      // SSS 마법사: 메테오
+        if (u.g >= SSS_RANK && u.meT <= 0) {                      // SSS 마법사: 메테오
           u.meT = 6.5;
           this.mets.push({ x: tg.x, z: tg.z, at: this.t + 0.7, team: u.team, dmg: u.atk * 3 });
           this.ev.push({ k: 'meteor', x: tg.x, z: tg.z });
@@ -261,7 +277,7 @@ export class BattleView {
     const x = c.getContext('2d');
     x.font = 'bold 44px Jua, "Apple SD Gothic Neo", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(txt, 64, 34);
-    if (g === 10) { const gr = x.createLinearGradient(20, 0, 108, 0); ['#ff5e5e', '#ffd35e', '#6bff8a', '#5ec8ff', '#c76bff'].forEach((cc, i) => gr.addColorStop(i / 4, cc)); x.fillStyle = gr; }
+    if (g === SSS_RANK) { const gr = x.createLinearGradient(20, 0, 108, 0); ['#ff5e5e', '#ffd35e', '#6bff8a', '#5ec8ff', '#c76bff'].forEach((cc, i) => gr.addColorStop(i / 4, cc)); x.fillStyle = gr; }
     else x.fillStyle = col;
     x.fillText(txt, 64, 34);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
@@ -291,7 +307,7 @@ export class BattleView {
     const ring = new T.Mesh(G.ring, mine ? Mt.mine : Mt.them); ring.position.y = 0.02; root.add(ring);
     let aura = null;
     if (sRank) {
-      aura = new T.Mesh(G.aura, new T.MeshBasicMaterial({ color: u.g === 10 ? 0xffffff : GRADE_COLOR[u.g], transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
+      aura = new T.Mesh(G.aura, new T.MeshBasicMaterial({ color: u.g === SSS_RANK ? 0xffffff : GRADE_COLOR[u.g], transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }));
       aura.position.y = 0.03; root.add(aura);
     }
     const lab = new T.Sprite(new T.SpriteMaterial({ map: this.labelTex[u.g], depthWrite: false }));
@@ -364,14 +380,14 @@ export class BattleView {
       if (this.hitSnd <= 0) { this.c.sfx.hit && this.c.sfx.hit(e.crit); this.hitSnd = 0.07; }
     } else if (e.k === 'cast') {
       const u = sim.units[e.id], p = this.toWorld(u.x, u.z);
-      const col = u.g >= S_RANK ? (u.g === 10 ? 0xffffff : new T.Color(GRADE_COLOR[u.g]).getHex()) : 0xb98cff;
+      const col = u.g >= S_RANK ? (u.g === SSS_RANK ? 0xffffff : new T.Color(GRADE_COLOR[u.g]).getHex()) : 0xb98cff;
       const m = new T.Mesh(this.geo.ball, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }));
       m.position.set(p.x, 0.4, p.z); if (u.g >= S_RANK) m.scale.setScalar(1.5);
       this.g.add(m); this.proj.set(e.pid, m);
       const v = this.vis[e.id]; if (v) v.lunge = 0.5;
     } else if (e.k === 'boom') {
       const m = this.proj.get(e.pid); if (m) { this.g.remove(m); this.proj.delete(e.pid); }
-      const col = e.g >= S_RANK ? (e.g === 10 ? 0xffffff : new T.Color(GRADE_COLOR[e.g]).getHex()) : 0xb98cff;
+      const col = e.g >= S_RANK ? (e.g === SSS_RANK ? 0xffffff : new T.Color(GRADE_COLOR[e.g]).getHex()) : 0xb98cff;
       this.flash(e.x, e.z, e.r, col, 0.35);
       if (this.hitSnd <= 0) { this.c.sfx.zap && this.c.sfx.zap(); this.hitSnd = 0.07; }
     } else if (e.k === 'spin') {

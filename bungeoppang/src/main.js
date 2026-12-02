@@ -4,7 +4,7 @@ import { clone as skClone } from '../lib/addons/utils/SkeletonUtils.js';
 import { createLink } from './net.js';
 import { PEER_OPTIONS } from './config.js';
 import { sfx, audioInit } from './audio.js';
-import { GRADES, GRADE_COLOR, S_RANK, MAX_ARMY, rollGrade, typeName, abilityText, encodeRoster, decodeRoster, BattleSim, BattleView, DT as BDT, INTRO as BINTRO, LIMIT as BLIMIT } from './battle.js';
+import { GRADES, GRADE_COLOR, A_RANK, S_RANK, MAX_ARMY, rollGrade, goldenRoll, typeName, abilityText, encodeRoster, decodeRoster, BattleSim, BattleView, DT as BDT, INTRO as BINTRO, LIMIT as BLIMIT } from './battle.js';
 
 /* =========================================================
    규칙 상수
@@ -528,9 +528,9 @@ function act(k) {
     } else if (mn < DONE) {
       return warn(sides(m).up < DONE ? '윗면이 덜 익었어요 · 장대로 뒤집기' : '아랫면이 덜 익었어요');
     } else if (cfg.battle) {
-      // 붕어빵 대전: 등급 뽑기 (황금으로 구우면 두 번 뽑아 좋은 쪽)
+      // 붕어빵 대전: 등급 뽑기 (황금으로 구우면 25% 확률로 한 등급 업)
       const t = m.fill === 'pat' ? 'k' : 'm', golden = mx <= GOOD;
-      const g = golden ? Math.max(rollGrade(), rollGrade()) : rollGrade();
+      const g = golden ? goldenRoll() : rollGrade();
       me.buns.push({ t, g }); if (golden) me.gold++; sfx.bag();
       gradeReveal(g, t, golden, wp);
     } else {
@@ -558,7 +558,7 @@ function gradeReveal(g, t, golden, wp) {
   if (g >= S_RANK) {
     impact(g, t); pillar(wp, g);
     if (link) link.send({ t: 'fx', g, ty: t });
-  } else say((golden ? '황금! ' : '') + name, g >= 7 ? 'good' : '');
+  } else say((golden ? '황금! ' : '') + name, g >= A_RANK ? 'good' : '');
 }
 let impactT = 0;
 function impact(g, t) {
@@ -585,9 +585,9 @@ function impact(g, t) {
 }
 const pillars = [];
 function pillar(pos, g) {
-  const col = g >= 10 ? 0xffffff : new THREE.Color(GRADE_COLOR[g]).getHex();
+  const col = g >= GRADES.length - 1 ? 0xffffff : new THREE.Color(GRADE_COLOR[g]).getHex();
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 4, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  m.position.set(pos.x, pos.y + 2, pos.z); scene.add(m); pillars.push({ m, life: g >= 10 ? 2.4 : 1.6, max: g >= 10 ? 2.4 : 1.6 });
+  m.position.set(pos.x, pos.y + 2, pos.z); scene.add(m); const life = g >= GRADES.length - 1 ? 2.4 : 1.6; pillars.push({ m, life, max: life });
 }
 function oppFx(d) {
   const g = d.g | 0; if (g < S_RANK || g >= GRADES.length) return;
@@ -651,7 +651,7 @@ function botUpdate(dt) {
     if (Math.random() < 0.08) b.burnt++;
     else if (cfg.battle) {
       const t = Math.random() < 0.55 ? 'k' : 'm', gold = Math.random() < 0.35;
-      const g = gold ? Math.max(rollGrade(), rollGrade()) : rollGrade();
+      const g = gold ? goldenRoll() : rollGrade();
       b.buns.push({ t, g }); if (gold) b.gold++;
       if (g >= S_RANK) oppFx({ g, ty: t });
     } else {
