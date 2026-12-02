@@ -444,7 +444,7 @@ let custs = [];        // 손님 목록 (방장이 결정, 참가자는 받은 �
 let bot = null;
 
 // 게임 설정 (방장이 정하고, 참가자는 받아서 그대로 써요)
-const cfg = { battle: false, fastCust: false, fastCook: false };
+const cfg = { battle: false, fastCust: false, fastCook: false, shake: true };   // shake: 진동(화면 흔들림)
 const custMul = () => (cfg.fastCust && !cfg.battle ? 2 : 1);   // 손님 2배속
 const cookMul = () => (cfg.fastCook ? 2 : 1);                   // 굽기 2배속
 let battle = null, battleInit = null, battleAcc = 0, battleEndT = 0, bres = null, pendingBt = null;
@@ -578,7 +578,7 @@ function impact(g, t) {
   }
   void el.offsetWidth; el.classList.add('play');
   canvas.classList.remove('shake1', 'shake2'); void canvas.offsetWidth;
-  if (lv >= 1) canvas.classList.add('shake' + lv);
+  if (lv >= 1 && cfg.shake) canvas.classList.add('shake' + lv);
   sfx.rank(lv);
   clearTimeout(impactT);
   impactT = setTimeout(() => { el.hidden = true; el.classList.remove('play'); canvas.classList.remove('shake1', 'shake2'); }, [1500, 1900, 2600][lv]);
@@ -609,7 +609,7 @@ function sellLocal(id) {
   if (c.st !== 'wait') return;
   if (!canServe(me.inv, c)) {
     say('붕어빵이 모자라요', 'warn'); sfx.err();
-    const v = custVis.get(id); if (v) { v.bub.classList.remove('shake'); void v.bub.offsetWidth; v.bub.classList.add('shake'); }
+    const v = custVis.get(id); if (v && cfg.shake) { v.bub.classList.remove('shake'); void v.bub.offsetWidth; v.bub.classList.add('shake'); }
     return;
   }
   me.inv.pat -= c.o.pat; me.inv.cho -= c.o.cho;
@@ -721,7 +721,7 @@ function netSend() {
     link.send({
       t: 'tick', ph: phase, tl: Math.round(tl * 100) / 100, cd: Math.round(cd * 100) / 100,
       rd: [me.ready, opp.ready], hn: me.name, me: summary(me),
-      md: [cfg.battle ? 1 : 0, cfg.fastCust ? 1 : 0, cfg.fastCook ? 1 : 0],
+      md: [cfg.battle ? 1 : 0, cfg.fastCust ? 1 : 0, cfg.fastCook ? 1 : 0, cfg.shake ? 1 : 0],
       bt: (phase === 'battle' || phase === 'end') ? battleInit : null, br: phase === 'end' ? bres : null,
       cs: custs.map(c => [c.id, c.slot, c.model, c.side, c.o.pat, c.o.cho, c.st, c.by, Math.round(c.pr * 100)])
     });
@@ -752,8 +752,12 @@ function onGuestData(d) {
     applySummary(opp, d.me);
     tl = +d.tl || 0; cd = +d.cd || 0;
     if (Array.isArray(d.md)) {
-      const nb = !!d.md[0], nc = !!d.md[1], nk = !!d.md[2];
-      if (nb !== cfg.battle || nc !== cfg.fastCust || nk !== cfg.fastCook) { cfg.battle = nb; cfg.fastCust = nc; cfg.fastCook = nk; applyModeUI(); }
+      const nb = !!d.md[0], nc = !!d.md[1], nk = !!d.md[2], ns = d.md.length > 3 ? !!d.md[3] : true;
+      if (nb !== cfg.battle || nc !== cfg.fastCust || nk !== cfg.fastCook || ns !== cfg.shake) {
+        cfg.battle = nb; cfg.fastCust = nc; cfg.fastCook = nk; cfg.shake = ns; applyModeUI();
+        if (!ns) canvas.classList.remove('shake1', 'shake2');
+        if (phase === 'lobby') renderModes();
+      }
     }
     if (d.bt && typeof d.bt === 'object') pendingBt = { seed: (+d.bt.seed) >>> 0, r0: String(d.bt.r0 || '').slice(0, MAX_ARMY * 2), r1: String(d.bt.r1 || '').slice(0, MAX_ARMY * 2) };
     if (d.br && typeof d.br === 'object') bres = { w: clamp(d.br.w | 0, -1, 1), a: [Array.isArray(d.br.a) ? d.br.a[0] | 0 : 0, Array.isArray(d.br.a) ? d.br.a[1] | 0 : 0] };
@@ -1246,9 +1250,10 @@ for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('cl
 for (const b of document.querySelectorAll('[data-opt]')) b.addEventListener('click', () => {
   if (role === 'guest') return;
   cfg[b.dataset.opt] = !cfg[b.dataset.opt]; sfx.tick(); renderModes(); netSend(); saveCfg();
+  if (!cfg.shake) canvas.classList.remove('shake1', 'shake2');
 });
 function saveCfg() { try { localStorage.setItem('bb.cfg', JSON.stringify(cfg)); } catch (_) {} }
-try { const c = JSON.parse(localStorage.getItem('bb.cfg') || 'null'); if (c) for (const k of Object.keys(cfg)) cfg[k] = !!c[k]; } catch (_) {}
+try { const c = JSON.parse(localStorage.getItem('bb.cfg') || 'null'); if (c) for (const k of Object.keys(cfg)) if (k in c) cfg[k] = !!c[k]; } catch (_) {}
 function renderModes() {
   const canEdit = role !== 'guest';
   for (const b of document.querySelectorAll('[data-mode]')) { b.classList.toggle('on', (b.dataset.mode === 'battle') === cfg.battle); b.disabled = !canEdit; }
