@@ -106,6 +106,19 @@ kbd{font:500 12px var(--body);background:var(--panel2);border:1px solid var(--li
 #bFire{position:absolute;right:calc(26px + var(--sr));bottom:calc(30px + var(--sb));width:96px;height:96px;border-radius:50%;border:3px solid rgba(255,255,255,.65);background:conic-gradient(var(--acc) calc(var(--p,1)*360deg),rgba(255,122,26,.25) 0);font:400 21px var(--display);color:#20101a;touch-action:none}
 #bFire.steer{background:conic-gradient(#ffd166 calc(var(--p,1)*360deg),rgba(255,209,102,.22) 0)}
 #bFire:disabled{opacity:.5}
+#wpn{position:absolute;left:calc(16px + var(--sl));bottom:calc(16px + var(--sb));display:flex;align-items:baseline;gap:10px;padding:8px 14px;border-radius:12px;background:rgba(18,18,44,.62);font:400 18px var(--display)}
+#wpn b{font-weight:400;font-size:24px;color:var(--acc2)}
+#pick{position:absolute;left:50%;top:calc(50% + 64px);transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(18,18,44,.7);font-size:14.5px;white-space:nowrap}
+#scope{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 34vmin,rgba(0,0,0,.92) 34.4vmin);transition:opacity .12s}
+#scope::before,#scope::after{content:"";position:absolute;left:50%;top:50%;background:rgba(0,0,0,.75)}
+#scope::before{width:68vmin;height:1.5px;transform:translate(-50%,-50%)}
+#scope::after{width:1.5px;height:68vmin;transform:translate(-50%,-50%)}
+.tb{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(18,18,44,.55);font:500 14px var(--body);color:var(--ink);touch-action:none}
+#bJump{right:calc(136px + var(--sr));bottom:calc(26px + var(--sb));width:64px;height:64px}
+#bZoom{right:calc(40px + var(--sr));bottom:calc(140px + var(--sb));width:64px;height:64px}
+#bZoom.on{background:var(--acc2);color:#20101a}
+#bPick{position:absolute;right:calc(130px + var(--sr));bottom:calc(104px + var(--sb));padding:0 16px;min-height:48px;border-radius:999px;border:2px solid var(--acc2);background:rgba(18,18,44,.75);font:500 14.5px var(--body);color:var(--acc2);touch-action:none}
+@media (pointer:coarse){#wpn{left:calc(66px + var(--sl));top:calc(10px + var(--st));bottom:auto;font-size:15px;padding:6px 12px}#wpn b{font-size:19px}}
 #joyHint{position:absolute;left:calc(26px + var(--sl));bottom:calc(30px + var(--sb));font-size:12.5px;color:var(--muted);background:rgba(18,18,44,.5);padding:4px 10px;border-radius:999px}
 
 /* 일시정지·확인·결과 */
@@ -134,7 +147,7 @@ kbd{font:500 12px var(--body);background:var(--panel2);border:1px solid var(--li
   <div class="card">
     <div>
       <h1>총알 <em>조종사</em></h1>
-      <p class="sub">쏘는 순간 시점이 총알로 넘어가요. 직접 꺾어서 맞히고, 날아오는 총알은 내 총알로 요격하세요. 한 방이면 끝.</p>
+      <p class="sub">빌딩 옥상에서 시작하는 시가전. 쏘는 순간 시점이 총알로 넘어가요. 직접 꺾어서 맞히고, 날아오는 총알은 내 총알로 요격하세요. 한 방이면 끝.</p>
       <p id="rot">휴대폰을 가로로 돌리면 더 잘 보여요</p>
     </div>
     <label><span class="lbl">닉네임</span><input id="nick" class="inp" maxlength="10" autocomplete="off" spellcheck="false"></label>
@@ -157,12 +170,13 @@ kbd{font:500 12px var(--body);background:var(--panel2);border:1px solid var(--li
     <details>
       <summary>규칙과 조작</summary>
       <ul>
-        <li>발사하면 시점이 총알에 붙고, 3초 동안 조종할 수 있어요. 많이 꺾을수록 연료가 빨리 닳아요.</li>
-        <li>연료가 떨어지면 1초 직진하다 사라져요. 조종하는 동안 내 몸은 그 자리에 멈춰 있어요.</li>
+        <li>빌딩 옥상에서 시작해요. 옥상마다 저격총이 놓여 있고, 모든 건물은 안쪽 계단으로 옥상까지 올라갈 수 있어요.</li>
+        <li>발사하면 시점이 총알에 붙어요. 어떤 총이든 잘 휘고, 누르고 있는 만큼 계속 꺾여요. 많이 꺾을수록 연료가 빨리 닳아요.</li>
+        <li>무기 5종: 권총(기본) · 기관단총 · 산탄총(맞히기 쉬움) · 저격총(빠름, 조준경) · 로켓(폭발). 탄을 다 쓰면 권총으로 돌아와요.</li>
         <li>총알끼리 부딪치면 둘 다 터져요(요격). 맞으면 한 방에 쓰러져요.</li>
         <li>1대1: 먼저 3승 · 개인전: 먼저 5킬 (3분, 죽으면 3초 뒤 부활)</li>
-        <li>PC: <kbd>WASD</kbd> 이동 · 마우스 조준 · 클릭 발사 · 조종 중 <kbd>우클릭</kbd>/<kbd>Space</kbd> 복귀</li>
-        <li>휴대폰: 왼쪽을 눌러 이동 · 오른쪽을 끌어 조준/조종 · 발사 버튼 (조종 중엔 복귀 버튼)</li>
+        <li>PC: <kbd>WASD</kbd> 이동 · <kbd>Space</kbd> 점프 · <kbd>E</kbd> 줍기 · 클릭 발사 · 저격총은 <kbd>우클릭</kbd> 조준경 · 조종 중엔 마우스나 <kbd>WASD</kbd>로 꺾고 <kbd>우클릭</kbd>/<kbd>Q</kbd> 복귀</li>
+        <li>휴대폰: 왼쪽 이동 · 오른쪽 끌어서 조준 · 조종 중엔 오른쪽을 누른 채 밀면 그쪽으로 계속 휘어요 · 점프·줍기·조준경 버튼</li>
       </ul>
     </details>
   </div>
@@ -195,11 +209,17 @@ kbd{font:500 12px var(--body);background:var(--panel2);border:1px solid var(--li
   <div id="banner"></div>
   <div id="dead" hidden></div>
   <div id="hint"></div>
+  <div id="scope"></div>
   <div id="warn"></div>
   <div id="flash"></div>
   <div id="joy"><i></i></div>
   <div id="joyHint" hidden>왼쪽을 눌러 이동</div>
+  <div id="wpn" hidden></div>
+  <div id="pick" hidden></div>
   <button id="bFire" hidden>발사</button>
+  <button id="bJump" class="tb" hidden>점프</button>
+  <button id="bZoom" class="tb" hidden>조준경</button>
+  <button id="bPick" hidden></button>
 </div>
 
 <!-- PC: 마우스 잠금 안내 -->
