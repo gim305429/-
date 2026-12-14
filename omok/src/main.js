@@ -54,7 +54,7 @@ const cleanName = (s) => String(s || '').replace(/[<>&"']/g, '').trim().slice(0,
 
 /* ================= state ================= */
 let S = null, NZ = new Uint8Array(NN), view = null, fx = [], fxu = [], sparks = [], drag = null, GEN = 0;
-const ui = { mode: 'play', sel: -1, arm: null, busy: true, acting: false, alkI: -1, pawnI: -1, pend: -1, pick: null, flash: 0, land: false, toast: null, hits: [], hover: null, phase: 'menu' };
+const ui = { mode: 'play', sel: -1, arm: null, busy: true, acting: false, alkI: -1, aim: null, pawnI: -1, pend: -1, pick: null, flash: 0, land: false, toast: null, hits: [], hover: null, phase: 'menu' };
 function fresh() {
   return { b: Array(NN).fill(0), m: Array(NN).fill(null), turn: 1, n: [0, 0, 0], hand: { 1: [], 2: [] }, pas: { 1: {}, 2: {} }, log: [], over: 0, why: '', win: null, last: -1, seq: 0,
     botAug: true, timerOff: false, pickAt: [0, 0, 0], every: [0, 5, 5], uid: 1, left: 1, noFive: false, phase: 'begin', zones: [], rain: null, brain: [0, 0, 0], due: [], curse: { 1: null, 2: null }, armPawn: [0, 0, 0], armCham: [0, 0, 0] };
@@ -129,6 +129,25 @@ function snap(bs) {
   return { nb, nmeta };
 }
 function alkRun(b, m, i, p, vx, vy, rec) { const b2 = b.slice(); b2[i] = p; const bs = bodiesFrom(b2, m); const me = bs.find((a) => a.i === i); me.vx = vx; me.vy = vy; const frames = simulate(bs, rec); const r = snap(bs); return { nb: r.nb, nm: r.nmeta, bs, frames, me }; }
+// 알까기 조준: 돌에서 누른 곳 쪽으로 날아가요. 돌에서 멀리 누를수록 세게. 손을 떼도 조준은 남고 '발사'로 쏴요.
+const slide = (v) => (v - (MU / DAMP) * Math.log(1 + (DAMP * v) / MU)) / DAMP; // 아무것도 안 맞으면 미끄러지는 거리(칸)
+function aimAt(gp) {
+  const i = ui.alkI; if (i < 0) return; const dx = gp.x - X(i), dy = gp.y - Y(i), L = len(dx, dy); if (L < 0.3) return;
+  let a = Math.atan2(dy, dx); const a8 = Math.round(a / (Math.PI / 4)) * (Math.PI / 4); if (Math.abs(a - a8) < 0.1) a = a8; // 가로·세로·대각선 근처면 딱 맞춰요
+  ui.aim = { dx: Math.cos(a), dy: Math.sin(a), pw: Math.max(0, Math.min(1, (L - 0.4) / 4.2)) }; upd();
+}
+const aimV = () => VMIN + ui.aim.pw * (VMAX - VMIN);
+// 점선 안내: 처음 맞을 돌, 판 밖으로 나가는 곳, 멈추는 곳 중 가장 가까운 곳까지
+function aimGuide() {
+  const i = ui.alkI, ox = X(i), oy = Y(i), { dx, dy } = ui.aim, D = slide(aimV()), r2 = 4 * RR * RR; let tHit = Infinity, hit = -1, tOut = Infinity;
+  for (let j = 0; j < NN; j++) { if (!S.b[j] || j === i) continue; const cx = X(j) - ox, cy = Y(j) - oy, t = cx * dx + cy * dy; if (t <= 0) continue; const qx = cx - t * dx, qy = cy - t * dy, q2 = qx * qx + qy * qy; if (q2 >= r2) continue; const th = t - Math.sqrt(r2 - q2); if (th < tHit) { tHit = th; hit = j; } }
+  for (const [o, d] of [[ox, dx], [oy, dy]]) { if (d > 1e-9) tOut = Math.min(tOut, (N - 0.5 - o) / d); else if (d < -1e-9) tOut = Math.min(tOut, (-0.5 - o) / d); }
+  const t = Math.min(D, tHit, tOut); return { t, hit: tHit === t ? hit : -1, out: tOut === t && tHit !== t };
+}
+function fireAlk() {
+  if (!myTurn() || ui.mode !== 'alk-aim' || !ui.aim || !ui.arm) return; const i = ui.alkI, it = ui.arm, v = aimV(), { dx, dy } = ui.aim;
+  ui.mode = 'play'; ui.arm = null; ui.alkI = -1; ui.aim = null; ui.pend = i; submit({ k: 'alk', i, vx: dx * v, vy: dy * v, id: it.id });
+}
 function pawnMoves(i) {
   const p = S.b[i], pw = S.m[i] && S.m[i].pawn; if (!pw) return []; const x = X(i), y = Y(i), o = [];
   if (!pw.dir) { for (const [dx, dy] of DIR4) { const tx = x + dx, ty = y + dy; if (inb(tx, ty) && !S.b[I(tx, ty)] && !NZ[I(tx, ty)]) o.push({ to: I(tx, ty), dir: [dx, dy], cap: false }); } return o; }
@@ -291,9 +310,21 @@ function drawTex() {
   const list = view ? view.st : still(); for (const s of list) drawStoneAt(g, P(s.x), P(s.y), s.c, s.a ?? 1, s.s ?? 1, 15);
   if (!view) marks(g);
   if (!view && ui.pend >= 0 && !S.b[ui.pend]) drawStoneAt(g, P(X(ui.pend)), P(Y(ui.pend)), ME, 0.75, 1, 15);
-  if (live() && ui.mode === 'alk-aim' && ui.alkI >= 0) drawStoneAt(g, P(X(ui.alkI)), P(Y(ui.alkI)), ME, 1, 1, 15);
+  if (live() && ui.mode === 'alk-aim' && ui.alkI >= 0) {
+    const x0 = P(X(ui.alkI)), y0 = P(Y(ui.alkI)), pulse = 11 + (Math.floor(now / 180) % 3);
+    g.fillStyle = '#38e1ff'; for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; g.fillRect(Math.round(x0 + Math.cos(a) * pulse), Math.round(y0 + Math.sin(a) * pulse), 1, 1); }
+    if (ui.aim) {
+      const { dx, dy, pw } = ui.aim, gd = aimGuide(), ex = x0 + dx * gd.t * BC, ey = y0 + dy * gd.t * BC;
+      g.fillStyle = '#ffe066'; for (let t = 0.7; t < gd.t; t += 0.32) g.fillRect(Math.round(x0 + dx * t * BC) - 1, Math.round(y0 + dy * t * BC) - 1, 2, 2);
+      if (gd.hit >= 0) { const hx = P(X(gd.hit)), hy = P(Y(gd.hit)); g.fillStyle = shown(gd.hit) === ME ? '#38e1ff' : '#ff4d4d'; for (let k = 0; k < 28; k++) { const a = (k / 28) * Math.PI * 2; g.fillRect(Math.round(hx + Math.cos(a) * 10), Math.round(hy + Math.sin(a) * 10), 2, 2); } }
+      if (gd.out) { g.fillStyle = '#ff4d4d'; for (let k = -4; k <= 4; k++) { g.fillRect(Math.round(ex) + k, Math.round(ey) + k, 2, 2); g.fillRect(Math.round(ex) + k, Math.round(ey) - k, 2, 2); } }
+      else if (gd.hit < 0) { g.globalAlpha = 0.45; drawStoneAt(g, ex, ey, ME, 0.45, 1, 15); g.globalAlpha = 1; }
+      arrow(g, X(ui.alkI), Y(ui.alkI), dx, dy, pw);
+      g.fillStyle = '#120d1a'; g.fillRect(x0 - 11, y0 + 11, 22, 4); g.fillStyle = pw > 0.7 ? '#ff4d4d' : pw > 0.35 ? '#ffd84a' : '#7bd65a'; g.fillRect(x0 - 10, y0 + 12, Math.max(1, Math.round(20 * pw)), 2);
+    }
+    drawStoneAt(g, x0, y0, ME, 1, 1, 15);
+  }
   if (live() && ui.sel >= 0 && ['play', 'fire', 'alk-place'].includes(ui.mode)) { drawStoneAt(g, P(X(ui.sel)), P(Y(ui.sel)), ME, 0.5, 1, 15); if (ui.mode !== 'play') { g.fillStyle = ui.mode === 'fire' ? '#ff6a1a' : '#3a8cff'; const x = P(X(ui.sel)), y = P(Y(ui.sel)); for (let k = -8; k <= 8; k += 4) { g.fillRect(x + k, y - 10, 2, 1); g.fillRect(x + k, y + 10, 2, 1); g.fillRect(x - 10, y + k, 1, 2); g.fillRect(x + 10, y + k, 1, 2); } } }
-  if (!view && ui.mode === 'alk-aim' && ui.alkI >= 0 && drag && !drag.tap && !drag.hit) { const dx = drag.sx - drag.x, dy = drag.sy - drag.y, L = len(dx, dy); if (L > 0.05) arrow(g, X(ui.alkI), Y(ui.alkI), dx / L, dy / L, Math.min(1, L / 3.5)); }
   if (S.win && !view) { g.fillStyle = 'rgba(255,70,70,.95)'; const a = S.win[0], b = S.win[4]; for (let k = 0; k <= 48; k++) { const x = P(X(a) + ((X(b) - X(a)) * k) / 48), y = P(Y(a) + ((Y(b) - Y(a)) * k) / 48); g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); } }
   for (const f of fx) f(g);
   sparks = sparks.filter((s) => now - s.t0 < 300); for (const s of sparks) { const t = (now - s.t0) / 300, x = P(s.x), y = P(s.y); g.fillStyle = `rgba(255,255,255,${1 - t})`; for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4, d = 6 + t * 8; g.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 2, 2); } }
@@ -351,6 +382,7 @@ function drawHud(g) {
   let ry = 56; const mfx = fxList(ME); if (mfx.length) ry = lines(g, wrap(g, mfx.join(' · '), 100, 9).slice(0, 3), 372, ry, { size: 9, color: '#f4a6c8' }) + 2;
   ry = lines(g, wrap(g, hintText(), 100, 9).slice(0, 6), 372, ry, { size: 9, color: '#f6eee2' }) + 3;
   if (mine && ui.mode === 'confirm') { pbtn(g, 'use', 372, ry, 48, 16, '사용', () => useArmed(), { hot: true }); pbtn(g, 'cancel', 424, ry, 48, 16, '취소', () => cancelArm()); ry += 20; }
+  else if (mine && ui.mode === 'alk-aim') { pbtn(g, 'fire', 372, ry, 48, 16, '발사!', () => fireAlk(), { hot: true, disabled: !ui.aim }); pbtn(g, 'cancel', 424, ry, 48, 16, '취소', () => cancelArm()); ry += 20; }
   else if (mine && (ui.arm || ui.mode === 'pawn')) { pbtn(g, 'cancel', 372, ry, 100, 16, '취소', () => cancelArm()); ry += 20; }
   const cards = S.hand[ME].map((h) => ({ h, k: h.k, pas: false })).concat(Object.keys(S.pas[ME]).map((k) => ({ k, pas: true })));
   if (!cards.length) txt(g, '증강 없음', 372, ry + 2, { size: 9, color: '#b8a8cc' });
@@ -462,7 +494,7 @@ function showTimer() {
 function brainFail(p) { if (!S.brain[p]) return; S.brain[p] = 0; TM.cut = true; log(p, '<b>브레인 악셀!</b> 4초를 넘겨서 압수됐어요'); if (p === ME) toast('브레인 악셀 압수!', '#ff4df0'); upd(); }
 function moveTimeout(p) {
   if (S.over || S.turn !== p) return; log(p, '시간 초과로 이번 턴이 넘어갔어요');
-  if (p === ME) { toast('시간 초과!', '#ff6b5a'); ui.mode = 'play'; ui.arm = null; ui.sel = -1; ui.alkI = -1; ui.pawnI = -1; ui.pend = -1; drag = null; }
+  if (p === ME) { toast('시간 초과!', '#ff6b5a'); ui.mode = 'play'; ui.arm = null; ui.sel = -1; ui.alkI = -1; ui.aim = null; ui.pawnI = -1; ui.pend = -1; drag = null; }
   endTurn(p);
 }
 
@@ -491,7 +523,7 @@ function tick(p) {
   const z0 = S.zones.length; S.zones = S.zones.filter((z) => z.owner !== p || n1 < z.until); if (S.zones.length !== z0) { rebuildNZ(); log(p, '중립 구역이 사라졌어요'); }
   const cu = S.curse[p]; if (cu && n1 >= cu.start + 3) S.curse[p] = null;
 }
-function endTurn(p) { tick(p); S.n[p]++; S.turn = 3 - p; S.left = 0; S.noFive = false; ui.sel = -1; ui.mode = 'play'; ui.arm = null; ui.pawnI = -1; ui.alkI = -1; beginTurn(); }
+function endTurn(p) { tick(p); S.n[p]++; S.turn = 3 - p; S.left = 0; S.noFive = false; ui.sel = -1; ui.mode = 'play'; ui.arm = null; ui.pawnI = -1; ui.alkI = -1; ui.aim = null; beginTurn(); }
 async function beginTurn() {
   const p = S.turn, gen = GEN; if (S.over) return; S.phase = 'begin';
   if (S.n[p] >= S.pickAt[p]) { if (MODE === 'solo' && p !== ME) { botPick(); await sleep(500); } else await pickFlow(p); }
@@ -702,8 +734,9 @@ function hintText() {
   const s = ui.sel >= 0, more = S.left > 1 ? ` (이번 턴 남은 돌 ${S.left}개)` : '';
   switch (ui.mode) {
     case 'fire': return s ? '한 번 더 누르면 불타는 돌을 놓아요.' : '불타는 돌을 놓을 칸을 고르세요.';
-    case 'alk-place': return s ? '한 번 더 누르면 놓아요. 그다음 튕겨요.' : '알까기할 돌을 놓을 칸을 고르세요.';
-    case 'alk-aim': return '판을 끌어서 당겼다 놓으면 반대쪽으로 튕겨 나가요.';
+    case 'alk-place': return '알까기할 돌을 놓을 칸을 누르세요.';
+    case 'alk-aim': { if (!ui.aim) return '날릴 쪽을 누르거나 끌어 보세요. 돌에서 멀리 누를수록 세게 날아가요.'; const gd = aimGuide();
+      return `힘 ${Math.round(ui.aim.pw * 100)}% · 점선이 돌이 갈 길이에요.${gd.out ? ' 이대로면 내 돌이 판 밖으로 나가요!' : gd.hit >= 0 ? ' 동그라미 친 돌에 맞아요.' : ''} 정했으면 발사!`; }
     case 'table': return s ? '한 번 더 누르면 엎어요. 이번 턴은 끝나요.' : '엎을 3×3 구역의 가운데를 고르세요.';
     case 'neutral': return s ? '한 번 더 누르면 중립 구역을 만들어요.' : '2×2 중립 구역의 왼쪽 위 칸을 고르세요.';
     case 'pawn': return s ? '한 번 더 누르면 폰이 움직여요.' : '초록 칸으로 이동, 빨강 칸은 잡기예요.';
@@ -730,7 +763,9 @@ function upd() {
   const cards = S.hand[ME].map((h) => `<button class="card" type="button" data-id="${h.id}" aria-pressed="${!!(ui.arm && ui.arm.id === h.id)}"${mine && ui.mode !== 'alk-aim' ? '' : ' disabled'}><img src="${ICONURL[h.k]}" alt=""><b>${AUG[h.k].n}</b><em>${h.k === 'fire' ? h.left + '턴 남음 · ' : ''}${AUG[h.k].s}</em></button>`)
     .concat(Object.keys(S.pas[ME]).map((k) => `<button class="card pas" type="button" disabled><img src="${ICONURL[k]}" alt=""><b>${AUG[k].n}</b><em>적용 중 · ${AUG[k].s}</em></button>`));
   $('hand').innerHTML = cards.join('') || `<p class="empty">증강이 없어요.${solo ? ' 위의 테스트 버튼으로 바로 받아볼 수도 있어요.' : ' 5수마다 하나씩 골라요.'}</p>`;
-  $('hintTxt').textContent = hintText(); $('useBtn').style.display = mine && ui.mode === 'confirm' ? 'inline-block' : 'none'; $('cancel').style.display = mine && (ui.arm || ui.mode === 'pawn') ? 'inline-block' : 'none';
+  $('hintTxt').textContent = hintText(); const aiming = mine && ui.mode === 'alk-aim';
+  $('useBtn').style.display = mine && (ui.mode === 'confirm' || aiming) ? 'inline-block' : 'none'; $('useBtn').textContent = aiming ? '발사!' : '사용'; $('useBtn').disabled = aiming && !ui.aim;
+  $('cancel').style.display = mine && (ui.arm || ui.mode === 'pawn') ? 'inline-block' : 'none';
   $('log').innerHTML = S.log.filter(seen).map((l) => `<li>${logHtml(l)}</li>`).join('') || '<li>아직 기록이 없어요.</li>';
   $('botAug').checked = S.botAug; $('tOff').checked = S.timerOff;
   $('testBtn').hidden = !solo; $('newBtn').hidden = !solo && !over; $('newBtn').textContent = solo ? '새 게임' : '결과'; $('newBtn').disabled = solo && ui.acting && !over; $('leaveBtn').disabled = ui.acting && !over;
@@ -750,7 +785,7 @@ function renderOver() {
 }
 function resetUi() {
   GEN++; view = null; fx = []; fxu = []; drag = null; ui.pick = null; heatKey = ''; drops = []; TM.kind = null; ui.acting = false; ui.busy = true;
-  ui.mode = 'play'; ui.arm = null; ui.sel = -1; ui.alkI = -1; ui.pawnI = -1; ui.pend = -1; ui.toast = null; document.body.classList.remove('picking');
+  ui.mode = 'play'; ui.arm = null; ui.sel = -1; ui.alkI = -1; ui.aim = null; ui.pawnI = -1; ui.pend = -1; ui.toast = null; document.body.classList.remove('picking');
   for (const m of ['overM', 'testM']) $(m).classList.remove('on'); rebuildNZ();
 }
 function newGame() { const keep = S ? { botAug: S.botAug, timerOff: S.timerOff } : {}; MODE = 'solo'; ME = 1; OP = 2; oppName = '봇'; S = fresh(); Object.assign(S, keep); resetUi(); ui.phase = 'game'; showScreen(null); seed(newSeed()); beginTurn(); }
@@ -758,7 +793,7 @@ function tryNew() { if (MODE !== 'solo') { showOver(); return; } if (ui.acting &
 function openTest() { if (MODE === 'solo') $('testM').classList.add('on'); }
 function armCard(h) { if (!myTurn() || ui.mode === 'alk-aim') return; if (ui.arm && ui.arm.id === h.id) { ui.arm = null; ui.mode = 'play'; } else { ui.arm = h; ui.mode = { fire: 'fire', alk: 'alk-place', table: 'table', neutral: 'neutral' }[h.k] || 'confirm'; } ui.sel = -1; upd(); }
 function useArmed() { if (!myTurn() || ui.mode !== 'confirm' || !ui.arm) return; const it = ui.arm; ui.mode = 'play'; ui.arm = null; submit({ k: 'inst', id: it.id }); }
-function cancelArm() { ui.arm = null; ui.mode = 'play'; ui.sel = -1; ui.pawnI = -1; ui.alkI = -1; drag = null; upd(); }
+function cancelArm() { ui.arm = null; ui.mode = 'play'; ui.sel = -1; ui.pawnI = -1; ui.alkI = -1; ui.aim = null; drag = null; upd(); }
 
 /* ================= input ================= */
 function toPx(e) { const r = ov.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * FW, y: ((e.clientY - r.top) / r.height) * FH }; }
@@ -776,24 +811,25 @@ function onTap(gp) {
   if (m === 'fire') { if (S.b[i] || NZ[i]) return; if (conf()) { ui.mode = 'play'; ui.arm = null; submit({ k: 'fire', i, id: it.id }); } return; }
   if (m === 'table') { if (conf()) { ui.mode = 'play'; ui.arm = null; submit({ k: 'table', c: i, id: it.id }); } return; }
   if (m === 'neutral') { if (conf()) { ui.mode = 'play'; ui.arm = null; submit({ k: 'neutral', c: i, id: it.id }); } return; }
-  if (m === 'alk-place') { if (S.b[i] || NZ[i]) return; if (conf()) { ui.mode = 'alk-aim'; ui.alkI = i; toast('당겨서 튕기기!', '#5ab0ff'); upd(); } }
+  if (m === 'alk-place') { if (S.b[i] || NZ[i]) return; ui.sel = -1; ui.mode = 'alk-aim'; ui.alkI = i; ui.aim = null; toast('날릴 쪽을 눌러요!', '#5ab0ff'); upd(); }
 }
-function shoot(d) { const dx = d.sx - d.x, dy = d.sy - d.y, L = len(dx, dy); if (L < 0.35) return; const pw = Math.min(1, L / 3.5), v = VMIN + pw * (VMAX - VMIN), i = ui.alkI, it = ui.arm; if (!it) return; ui.mode = 'play'; ui.arm = null; ui.alkI = -1; ui.pend = i; submit({ k: 'alk', i, vx: (dx / L) * v, vy: (dy / L) * v, id: it.id }); }
 ov.addEventListener('pointerdown', (e) => {
   const p = toPx(e), h = hitAt(p); if (h) { drag = { hit: h }; return; }
   if (!myTurn()) return; const g = toG(p);
-  if (ui.mode === 'alk-aim') { drag = { sx: g.x, sy: g.y, x: g.x, y: g.y }; try { ov.setPointerCapture(e.pointerId); } catch (_) { /* */ } e.preventDefault(); return; }
+  if (ui.mode === 'alk-aim') { if (ui.land && (p.x < 116 || p.x > 364)) return; drag = { aim: true }; aimAt(g); try { ov.setPointerCapture(e.pointerId); } catch (_) { /* */ } e.preventDefault(); return; }
   drag = { tap: true };
 });
-ov.addEventListener('pointermove', (e) => { const p = toPx(e), h = hitAt(p); ui.hover = h ? h.id : null; if (drag && !drag.tap && !drag.hit) { const g = toG(p); drag.x = g.x; drag.y = g.y; } });
+ov.addEventListener('pointermove', (e) => { const p = toPx(e), h = hitAt(p); ui.hover = h ? h.id : null; if (drag && drag.aim && myTurn() && ui.mode === 'alk-aim') aimAt(toG(p)); });
+// 조준하는 동안 손가락으로 끌어도 페이지가 스크롤되지 않게 (스크롤되면 터치가 취소돼요)
+for (const t of ['touchstart', 'touchmove']) ov.addEventListener(t, (e) => { if (myTurn() && ui.mode === 'alk-aim') e.preventDefault(); }, { passive: false });
 ov.addEventListener('pointerup', (e) => {
   if (!drag) return; const d = drag; drag = null; const p = toPx(e);
   if (d.hit) { const h = hitAt(p); if (h && h.id === d.hit.id) h.fn(); return; }
-  if (!myTurn()) return; if (ui.mode === 'alk-aim' && !d.tap) { shoot(d); return; } if (d.tap) onTap(toG(p));
+  if (d.aim || !myTurn()) return; if (d.tap) onTap(toG(p));
 });
 ov.addEventListener('pointercancel', () => { drag = null; }); ov.addEventListener('contextmenu', (e) => e.preventDefault());
 $('hand').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b || b.disabled) return; const h = S.hand[ME].find((x) => String(x.id) === b.dataset.id); if (h) armCard(h); });
-$('useBtn').addEventListener('click', useArmed); $('cancel').addEventListener('click', cancelArm);
+$('useBtn').addEventListener('click', () => (ui.mode === 'alk-aim' ? fireAlk() : useArmed())); $('cancel').addEventListener('click', cancelArm);
 $('tk').innerHTML = KEYS.map((k) => `<option value="${k}">${AUG[k].n}</option>`).join('');
 $('giveMe').addEventListener('click', () => { if (MODE === 'solo') { give(ME, $('tk').value); upd(); } }); $('giveBot').addEventListener('click', () => { if (MODE === 'solo') { give(OP, $('tk').value); upd(); } });
 $('botAug').addEventListener('change', (e) => { S.botAug = e.target.checked; }); $('tOff').addEventListener('change', (e) => { S.timerOff = e.target.checked; });
