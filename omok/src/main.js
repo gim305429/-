@@ -222,16 +222,19 @@ function sparkle(g, x, y, c = '#ffe9a8') { g.fillStyle = c; g.fillRect(x, y - 2,
 function shieldPath(g, x, y, w, h) { g.beginPath(); g.moveTo(x + 6, y); g.lineTo(x + w - 6, y); g.lineTo(x + w, y + 6); g.lineTo(x + w, y + h - 16); g.lineTo(x + w / 2, y + h); g.lineTo(x, y + h - 16); g.lineTo(x, y + 6); g.closePath(); }
 
 /* ================= text (갈무리 도트 글꼴) ================= */
-const FONT = { 9: '9px Galmuri9, monospace', 11: '11px Galmuri11, monospace', 22: '22px Galmuri11, monospace' };
+// 글씨는 도트 글꼴 대신 기기 기본 한글 글꼴로, 화면 해상도 그대로 선명하게 그려요 (그림만 도트)
+const FAM = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", system-ui, sans-serif';
+const FONT = { 9: `500 9px ${FAM}`, 11: `600 11px ${FAM}`, 22: `800 22px ${FAM}` };
 function wrap(g, str, maxW, size) {
   g.font = FONT[size]; const out = []; let line = '';
   for (const ch of String(str)) { const t = line + ch; if (g.measureText(t).width > maxW && line) { out.push(line.trimEnd()); line = ch === ' ' ? '' : ch; } else line = t; }
   if (line) out.push(line); return out;
 }
 function txt(g, str, x, y, o = {}) {
-  const size = o.size || 11; g.font = FONT[size]; g.textBaseline = 'top'; g.textAlign = o.align || 'left';
-  if (o.outline) { g.fillStyle = o.outline; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) g.fillText(str, Math.round(x) + dx * (size > 11 ? 2 : 1), Math.round(y) + dy * (size > 11 ? 2 : 1)); }
-  g.fillStyle = o.color || '#f6eee2'; g.fillText(str, Math.round(x), Math.round(y)); g.textAlign = 'left';
+  const size = o.size || 11, t = GT; t.font = FONT[size]; t.textBaseline = 'middle'; t.textAlign = o.align || 'left'; t.globalAlpha = g.globalAlpha;
+  const yy = y + size * 0.56;
+  if (o.outline) { t.lineJoin = 'round'; t.lineWidth = size > 11 ? 5 : 3; t.strokeStyle = o.outline; t.strokeText(str, x, yy); }
+  t.fillStyle = o.color || '#f6eee2'; t.fillText(str, x, yy); t.textAlign = 'left'; t.globalAlpha = 1;
 }
 function lines(g, arr, x, y, o = {}) { const lh = o.lh || (o.size === 9 ? 11 : 13); arr.forEach((l, k) => txt(g, l, x, y + k * lh, o)); return y + arr.length * lh; }
 
@@ -240,7 +243,9 @@ const P = (v) => BM + v * BC;
 const B2X = BOARD2.x, B2Y = BOARD2.y;
 
 /* ================= rendering ================= */
-const ov = $('ov'), g0 = ov.getContext('2d'); ov.width = FW; ov.height = FH; g0.imageSmoothingEnabled = false;
+// 그림은 480×270 도트 캔버스(art)에 그리고, 화면 캔버스(#ov)에는 그걸 정수배로 키워 깔고 글씨만 기기 해상도로 얹어요
+const ov = $('ov'), GT = ov.getContext('2d'), art = mk(FW, FH), g0 = art.getContext('2d'); g0.imageSmoothingEnabled = false;
+let OS = 1; ov.width = FW; ov.height = FH;
 const tex = mk(BS, BS), tg = tex.getContext('2d'); tg.imageSmoothingEnabled = false;
 // 카멜레온 돌은 상대 화면에서 상대 자신의 돌 색으로 보여요 (대국이 끝나면 공개)
 const dispStone = (c, meta) => (c === OP && meta && meta.cham && !S.over ? ME : c);
@@ -325,7 +330,7 @@ function drawHud(g) {
   const mine = myTurn(), over = !!S.over;
   // 왼쪽: 상대 (상대 증강은 대국이 끝날 때까지 비공개)
   panel(g, 4, 4, 108, 262); g.drawImage(oppSprite('idle', S.over === OP ? 'happy' : S.over === ME ? 'sad' : '', S.brain[OP] ? 1 : 0), 4, 0, 32, 30, 8, 8, 32, 30);
-  txt(g, fit(g, oppName, 62, 11), 44, 10); txt(g, colN(OP) + (over ? '' : ` · 증강까지 ${Math.max(0, S.pickAt[OP] - S.n[OP])}수`), 44, 24, { size: 9, color: '#b8a8cc' });
+  txt(g, fit(g, `${oppName} · ${colN(OP)}`, 62, 11), 44, 10); if (!over) txt(g, `증강까지 ${Math.max(0, S.pickAt[OP] - S.n[OP])}수`, 44, 24, { size: 9, color: '#b8a8cc' });
   if (timerOwner() === OP) { const f = timerFrac(); g.fillStyle = '#120d1a'; g.fillRect(44, 36, 64, 5); g.fillStyle = brainOn() ? '#ff4df0' : f < 0.3 ? '#ff6b5a' : '#38e1ff'; g.fillRect(45, 37, Math.round(62 * f), 3); }
   let y = 46; const opp = S.hand[OP].map((h) => [h.k, AUG[h.k].n + (h.k === 'fire' ? ' ' + h.left : '')]).concat(Object.keys(S.pas[OP]).map((k) => [k, AUG[k].n]));
   if (!opp.length) { txt(g, '증강 없음', 10, y, { size: 9, color: '#b8a8cc' }); y += 13; }
@@ -349,11 +354,11 @@ function drawHud(g) {
   else if (mine && (ui.arm || ui.mode === 'pawn')) { pbtn(g, 'cancel', 372, ry, 100, 16, '취소', () => cancelArm()); ry += 20; }
   const cards = S.hand[ME].map((h) => ({ h, k: h.k, pas: false })).concat(Object.keys(S.pas[ME]).map((k) => ({ k, pas: true })));
   if (!cards.length) txt(g, '증강 없음', 372, ry + 2, { size: 9, color: '#b8a8cc' });
-  for (const c of cards) { if (ry > 246) break; const sel = c.h && ui.arm && ui.arm.id === c.h.id, dis = c.pas || !mine || ui.mode === 'alk-aim', id = c.h ? 'card' + c.h.id : 'pas' + c.k;
-    g.fillStyle = sel ? '#33507a' : ui.hover === id && !dis ? '#3b2f58' : '#2b2240'; g.fillRect(372, ry, 100, 20); g.fillStyle = sel ? '#38e1ff' : c.pas ? '#6a5a80' : '#b8945a'; g.fillRect(372, ry, 100, 1); g.fillRect(372, ry + 19, 100, 1); g.fillRect(372, ry, 1, 20); g.fillRect(471, ry, 1, 20);
-    g.globalAlpha = dis && !c.pas && !sel ? 0.55 : 1; g.drawImage(ICON[c.k], 0, 0, 24, 24, 375, ry + 2, 16, 16); txt(g, wrap(g, AUG[c.k].n, 76, 9)[0], 394, ry + 2, { size: 9 });
-    txt(g, c.pas ? '적용 중' : c.k === 'fire' ? c.h.left + '턴 남음' : AUG[c.k].s.split(' · ')[0], 394, ry + 11, { size: 9, color: '#b8a8cc' }); g.globalAlpha = 1;
-    if (!dis && c.h) hit(id, 372, ry, 100, 20, () => armCard(c.h)); ry += 22; }
+  for (const c of cards) { if (ry > 242) break; const sel = c.h && ui.arm && ui.arm.id === c.h.id, dis = c.pas || !mine || ui.mode === 'alk-aim', id = c.h ? 'card' + c.h.id : 'pas' + c.k;
+    g.fillStyle = sel ? '#33507a' : ui.hover === id && !dis ? '#3b2f58' : '#2b2240'; g.fillRect(372, ry, 100, 23); g.fillStyle = sel ? '#38e1ff' : c.pas ? '#6a5a80' : '#b8945a'; g.fillRect(372, ry, 100, 1); g.fillRect(372, ry + 22, 100, 1); g.fillRect(372, ry, 1, 23); g.fillRect(471, ry, 1, 23);
+    g.globalAlpha = dis && !c.pas && !sel ? 0.55 : 1; g.drawImage(ICON[c.k], 0, 0, 24, 24, 375, ry + 3, 16, 16); txt(g, fit(g, AUG[c.k].n, 76, 9), 394, ry + 2, { size: 9 });
+    txt(g, fit(g, c.pas ? '적용 중' : c.k === 'fire' ? c.h.left + '턴 남음' : AUG[c.k].s.split(' · ')[0], 76, 9), 394, ry + 12, { size: 9, color: '#b8a8cc' }); g.globalAlpha = 1;
+    if (!dis && c.h) hit(id, 372, ry, 100, 23, () => armCard(c.h)); ry += 25; }
 }
 
 /* ================= pick screen ================= */
@@ -413,6 +418,7 @@ function step(now) {
 }
 function frame(now) {
   const dt = step(now), g = g0; g.clearRect(0, 0, FW, FH); ui.hits = [];
+  GT.setTransform(1, 0, 0, 1, 0, 0); GT.globalAlpha = 1; GT.clearRect(0, 0, ov.width, ov.height); GT.setTransform(OS, 0, 0, OS, 0, 0);
   if (S) {
     drawTex(); g.drawImage(tex, B2X, B2Y);
     drawPetals(g, dt); if (S.rain) drawRain(g);
@@ -421,6 +427,8 @@ function frame(now) {
     if (pickMine) drawPick(g);
     if (ui.toast) { const t = (now - ui.toast.t0) / 1500; if (t >= 1) ui.toast = null; else { const yy = (ui.land ? 36 : 40) - Math.round(Math.max(0, t - 0.7) * 30); g.globalAlpha = t < 0.1 ? t / 0.1 : t > 0.8 ? (1 - t) / 0.2 : 1; txt(g, ui.toast.s, 240, yy, { size: 22, align: 'center', color: ui.toast.c, outline: '#2a1f3d' }); g.globalAlpha = 1; } }
   }
+  // 도트 그림을 글씨 아래에 깔기 (확대할 때 흐려지지 않게 최근접 보간)
+  GT.globalCompositeOperation = 'destination-over'; GT.imageSmoothingEnabled = false; GT.globalAlpha = 1; GT.drawImage(art, 0, 0, FW, FH); GT.globalCompositeOperation = 'source-over';
   requestAnimationFrame(frame);
 }
 setInterval(() => { if (document.hidden) step(performance.now()); }, 100);
@@ -854,7 +862,7 @@ function startMatch(S0, me, s) {
   seed(s); toast(ME === 1 ? '흑 · 내가 먼저!' : '백 · 상대가 먼저', '#ffe2a0'); beginTurn();
 }
 async function onLost() {
-  oppOn = false; oppReady = false; renderLobby();
+  oppOn = false; oppReady = false; renderLobby(); renderOver();
   if (ui.phase === 'lobby' && MODE === 'host') { netStage = '상대가 나갔어요. 다른 사람을 기다리는 중…'; renderLobby(); return; }
   if (ui.phase === 'lobby') { leaveToMenu('방장이 방을 닫았어요'); return; }
   if (ui.phase !== 'game' || !S) return;
@@ -902,6 +910,7 @@ function layout() {
   const cw = (FW * k) / dpr, chh = (FH * k) / dpr, st = $('stage');
   st.style.width = (visW * k) / dpr + 'px'; st.style.height = chh + 'px';
   for (const c of [$('view'), ov]) { c.style.width = cw + 'px'; c.style.height = chh + 'px'; c.style.left = land ? '0px' : (-105 * k) / dpr + 'px'; }
+  OS = Math.min(6, k); if (ov.width !== FW * OS) { ov.width = FW * OS; ov.height = FH * OS; }
 }
 addEventListener('resize', layout); layout();
 

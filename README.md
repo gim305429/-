@@ -283,4 +283,4 @@
 - `omok/src/scenes.js` 마루 · 바둑판 · 돌 통 · 석등 · 벚꽃 배경 (pixelcore 도형으로 그림) · `omok/src/plans.js` 장면 레이어 · 조명 값
 - `omok/src/net.js` 방 코드 연결 · `omok/src/config.js` PeerJS · TURN 설정
 - `omok/lib/` pixelcore(MIT, github.com/xikhar/pixelcore, 한 파일로 묶음) · PeerJS 1.5.4
-- 글꼴은 갈무리(Galmuri, OFL)를 jsDelivr에서 불러와요
+- 그림은 도트, 글씨는 기기 기본 한글 글꼴로 화면 해상도에 맞춰 선명하게 그려요 (글꼴 파일을 따로 받지 않아요)

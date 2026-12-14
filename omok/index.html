@@ -4,12 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>증강 오목</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 :root{color-scheme:dark;--bg:#1d1727;--panel:#2b2240;--panel2:#3b2f58;--gold:#e9c98a;--gold2:#b8945a;--ink:#f6eee2;--soft:#b8a8cc;--pink:#f4a6c8;--red:#ff6b5a;--cyan:#38e1ff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Galmuri11","Galmuri9",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,select{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 img,canvas{image-rendering:pixelated}
@@ -28,8 +27,9 @@ img,canvas{image-rendering:pixelated}
 #app{max-width:620px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 28px max(10px,env(safe-area-inset-left));display:grid;gap:8px;justify-items:center}
 #app>*:not(#stage){width:100%}
 header{display:flex;align-items:center;gap:8px}
-h1{flex:1;margin:0;font:400 26px/1.05 "Galmuri11",sans-serif;color:var(--gold);text-shadow:0 3px 0 #120d1a}
-h1 small{display:block;font-size:12px;color:var(--soft);text-shadow:none;margin-top:4px}
+h1{flex:1;margin:0;font-size:26px;line-height:1.05;font-weight:800;letter-spacing:-.02em;color:var(--gold);text-shadow:0 3px 0 #120d1a}
+h1 small{display:block;font-size:12px;font-weight:500;color:var(--soft);text-shadow:none;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:480px){header .btn{padding:0 10px}}
 .bar{display:flex;align-items:center;gap:8px;min-height:40px}
 .face{width:40px;height:40px;flex:none;background:var(--panel2);border:3px solid var(--gold);border-radius:2px}
 .who{font-size:14px;white-space:nowrap}
@@ -54,7 +54,7 @@ h1 small{display:block;font-size:12px;color:var(--soft);text-shadow:none;margin-
 #hand{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .card{flex:none;width:132px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 6px;align-items:center;text-align:left;padding:7px;background:var(--panel);border:3px solid var(--gold2);border-radius:2px;min-height:62px}
 .card img{grid-row:span 2;width:32px;height:32px}
-.card b{font-weight:400;font-size:12px;line-height:1.25}
+.card b{font-weight:700;font-size:12px;line-height:1.25}
 .card em{font-style:normal;font-size:11px;color:var(--soft);line-height:1.3}
 .card[aria-pressed=true]{border-color:var(--cyan);background:#33507a}
 .card:disabled{opacity:.5;cursor:default}
@@ -63,7 +63,7 @@ h1 small{display:block;font-size:12px;color:var(--soft);text-shadow:none;margin-
 details{border-top:2px solid var(--panel2);padding-top:2px}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px}
 #log{margin:0;padding:0;list-style:none;font-size:13px;color:var(--soft);display:grid;gap:3px}
-#log b{color:var(--ink);font-weight:400}
+#log b{color:var(--ink);font-weight:700}
 /* landscape: the whole screen is the pixel game */
 body.land{overflow:hidden}
 body.land #app{max-width:none;padding:0;height:100vh;height:100dvh;place-content:center}
@@ -89,7 +89,7 @@ body.picking #tag{display:none}
 .modal.on{display:grid}
 body.land .modal{place-items:center}
 .sheet{width:min(520px,100%);background:var(--panel);border:3px solid var(--gold);box-shadow:0 0 0 3px #120d1a;padding:18px 16px max(16px,env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92%;overflow:auto}
-.sheet h2{margin:0;font-weight:400;font-size:26px;color:var(--gold)}
+.sheet h2{margin:0;font-weight:800;font-size:26px;color:var(--gold)}
 .sheet p{margin:0;color:var(--soft);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tgl{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}
@@ -100,7 +100,7 @@ input::placeholder{color:var(--soft)}
 .wide{width:100%}
 .err{color:var(--red)!important;min-height:1.2em}
 .code{font-size:15px!important;color:var(--ink)!important}
-.code b{font-weight:400;font-size:30px;color:var(--gold);letter-spacing:.12em;margin-left:6px}
+.code b{font-weight:800;font-size:30px;color:var(--gold);letter-spacing:.12em;margin-left:6px}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .plist li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--panel2);border:2px solid var(--gold2);font-size:14px}
 .plist li em{font-style:normal;color:var(--soft)}
