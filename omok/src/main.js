@@ -32,7 +32,7 @@ const AUG = {
   brain: { n: '브레인 악셀!', t: 'instant', s: '3턴 · 4초 제한 · 승률 표시', d: '수를 놓는 제한시간이 4초로 줄어들지만 각 수의 승리 확률이 색깔로 보입니다!' },
   lonely: { n: '전 혼자 있고 싶은데요', t: 'passive', s: '외톨이 돌 5개면 승리', d: '주위 8칸에 아무 돌도 없는 돌의 개수가 5개일 시 승리합니다!' },
   neutral: { n: '중립국,중립국,중립국', t: 'target', s: '2×2 · 7턴 · 턴 소모', d: '바둑판은 또 다른 광장입니다! 2×2로 이루어진 구역을 원하는 위치에 생성하고, 중립 구역에서 이루어진 오목은 인정되지 않습니다!' },
-  save: { n: '저축은 좋은 습관', t: 'instant', s: '4턴 뒤 3개 · 턴 소모', d: '저축을 하는 당신, 현명하십니다! 이번 턴에 돌 놓는 걸 포기하고 4턴 후 3개의 돌을 놓을 수 있습니다. 단, 그 턴에 오목을 완성할 수는 없습니다.' },
+  save: { n: '저축은 좋은 습관', t: 'instant', s: '4턴 뒤 2개 · 턴 소모', d: '저축을 하는 당신, 현명하십니다! 이번 턴에 돌 놓는 걸 포기하고 4턴 후 2개의 돌을 놓을 수 있습니다. 단, 그 턴에 오목을 완성할 수는 없습니다.' },
   stock: { n: '주식은 현명한 선택', t: 'instant', s: '2턴 뒤 0~2개 · 턴 소모', d: '주식은 현명한 선택이 될 수 있습니다. 폭락하면 지면 그만이야~ 2턴 뒤 일정한 확률로 돌을 0, 1, 2개로 돌려받을 수 있습니다.' },
   pawn: { n: '진짜 당신은 게임 잘못 찾아 오셨는데요', t: 'instant', s: '다음 돌이 폰', d: '다음에 두는 수가 체스의 폰으로 변신합니다! 폰의 역할을 수행하며 1턴당 1칸씩 돌을 놓는 대신 이동할 수 있고, 대각선에 위치한 돌을 잡을 수 있습니다! P.S. 맨 끝에서 맨 끝까지 이동한다면 특별한 일이 있을지도?' },
   faster: { n: '더더더빠른 증강', t: 'passive', s: '증강 주기 4수', d: '더더더 빠르게 게임을 굴리고 싶은 당신에게 좋은 선택지입니다. 다음 증강부터는 4수째 둘 때마다 증강을 선택할 수 있습니다.' },
@@ -497,7 +497,7 @@ async function beginTurn() {
   if (S.n[p] >= S.pickAt[p]) { if (MODE === 'solo' && p !== ME) { botPick(); await sleep(500); } else await pickFlow(p); }
   if (S.over || gen !== GEN) return;
   let cnt = 1, nf = false, bonus = 0; const due = S.due.filter((d) => d.p === p && d.at <= S.n[p]); S.due = S.due.filter((d) => !due.includes(d));
-  const sv = due.filter((d) => d.k === 'save').length; if (sv) { cnt = 3 + (sv - 1) * 2; nf = true; log(p, `<b>저축은 좋은 습관</b> 만기! 이번 턴에 돌 ${cnt}개`); if (p === ME) toast('저축 만기!', '#ffd84a'); }
+  const sv = due.filter((d) => d.k === 'save').length; if (sv) { cnt = 1 + sv; /* 저축 하나당 그 턴에 돌 1개 더 (총 2개) */ nf = true; log(p, `<b>저축은 좋은 습관</b> 만기! 이번 턴에 돌 ${cnt}개`); if (p === ME) toast('저축 만기!', '#ffd84a'); }
   for (const d of due.filter((d) => d.k === 'stock')) { const r = rand(), k = r < 0.3 ? 0 : r < 0.7 ? 1 : 2; bonus += k; log(p, `<b>주식은 현명한 선택</b> ${k === 0 ? '폭락… 돌 0개' : k === 1 ? '본전, 돌 1개' : '떡상! 돌 2개'} 돌려받음`); toast(k === 0 ? '주가 폭락!' : k === 1 ? '본전!' : '떡상!', k === 0 ? '#5ab0ff' : k === 1 ? '#fff' : '#ff5a5a'); }
   S.left = cnt + bonus; S.noFive = nf; S.phase = 'act';
   if (p === ME) { ui.busy = false; ui.mode = 'play'; ui.arm = null; startTimer('move'); }
@@ -606,7 +606,7 @@ async function instantAct(p, item) {
     case 'pawn': S.armPawn[p] = 1; toast('다음 돌은 폰!', '#f4efe4'); log(p, '<b>진짜 당신은 게임 잘못 찾아 오셨는데요</b> 발동'); return 'free';
     case 'cham': S.armCham[p] = 1; if (p === ME) toast('카멜레온!', '#7bd65a'); log(p, '<b>나는야 카멜레온</b> 발동: 다음 돌이 위장해요', true); return 'free';
     case 'flip': return flipAct(p);
-    case 'save': S.due.push({ p, k: 'save', at: S.n[p] + 4 }); toast('저축!', '#ffd84a'); log(p, '<b>저축은 좋은 습관</b>: 4턴 뒤 돌 3개'); return checkWins(p) ? 'over' : 'end';
+    case 'save': S.due.push({ p, k: 'save', at: S.n[p] + 4 }); toast('저축!', '#ffd84a'); log(p, '<b>저축은 좋은 습관</b>: 4턴 뒤 돌 2개'); return checkWins(p) ? 'over' : 'end';
     case 'stock': S.due.push({ p, k: 'stock', at: S.n[p] + 2 }); toast('매수!', '#ff5a5a'); log(p, '<b>주식은 현명한 선택</b>: 2턴 뒤 결과 발표'); return checkWins(p) ? 'over' : 'end';
   }
   return 'free';
