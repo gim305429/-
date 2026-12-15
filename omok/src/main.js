@@ -63,13 +63,38 @@ function rebuildNZ() { NZ = new Uint8Array(NN); for (const z of S.zones) for (co
 
 /* ================= rules ================= */
 const WIN = [];
-for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) { if (!inb(x + dx * 4, y + dy * 4)) continue; const w = []; for (let k = 0; k < 5; k++) w.push(I(x + dx * k, y + dy * k)); WIN.push(w); }
-function five(b, c) { for (const w of WIN) { let ok = true; for (const i of w) if (b[i] !== c || NZ[i]) { ok = false; break; } if (ok) return w; } return null; }
+const LINES = [[1, 0], [0, 1], [1, 1], [1, -1]];
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of LINES) { if (!inb(x + dx * 4, y + dy * 4)) continue; const w = []; for (let k = 0; k < 5; k++) w.push(I(x + dx * k, y + dy * k)); w.dx = dx; w.dy = dy; WIN.push(w); }
+const colorAt = (b, x, y) => (inb(x, y) ? b[I(x, y)] : -1); // -1 = 판 밖
+// 6목 불가: 5개 양 끝 바로 바깥에 같은 색 돌이 있으면(6목 이상) 승리로 안 쳐요
+const exact = (b, w, c) => colorAt(b, X(w[0]) - w.dx, Y(w[0]) - w.dy) !== c && colorAt(b, X(w[4]) + w.dx, Y(w[4]) + w.dy) !== c;
+function five(b, c) { for (const w of WIN) { let ok = true; for (const i of w) if (b[i] !== c || NZ[i]) { ok = false; break; } if (ok && exact(b, w, c)) return w; } return null; }
+// 흑 33 금수: 한 수로 '열린 3'이 두 줄 이상 생기면 못 둬요 (그 수로 5목이 되면 예외).
+// 열린 3 = 한 수 더 두면 양쪽이 다 정확한 5목으로 이어지는 열린 4가 되는 줄
+const blackAt = (b, x, y) => inb(x, y) && b[I(x, y)] === 1 && !NZ[I(x, y)];
+const openAt = (b, x, y) => inb(x, y) && !b[I(x, y)] && !NZ[I(x, y)];
+function openThree(b, i, dx, dy) {
+  const x = X(i), y = Y(i), at = (k) => [x + dx * k, y + dy * k];
+  for (let s = -4; s <= 4; s++) { if (!s || !openAt(b, ...at(s))) continue; const e = I(...at(s)); b[e] = 1; let ok = false;
+    for (let k = Math.max(0, s) - 3; k <= Math.min(0, s) && !ok; k++) {
+      let four = true; for (let q = 0; q < 4; q++) if (!blackAt(b, ...at(k + q))) { four = false; break; }
+      if (four && openAt(b, ...at(k - 1)) && openAt(b, ...at(k + 4)) && !blackAt(b, ...at(k - 2)) && !blackAt(b, ...at(k + 5))) ok = true; }
+    b[e] = 0; if (ok) return true; }
+  return false;
+}
+function isDoubleThree(i) {
+  if (S.b[i] || NZ[i]) return false; const b = S.b; b[i] = 1; let n = 0;
+  if (!five(b, 1)) for (const [dx, dy] of LINES) if (openThree(b, i, dx, dy) && ++n >= 2) break;
+  b[i] = 0; return n >= 2;
+}
+let banKey = '', banSet = new Set();
+function bans() { const key = S.b.join('') + NZ.join(''); if (key !== banKey) { banKey = key; banSet = new Set(); for (let i = 0; i < NN; i++) if (!S.b[i] && !NZ[i] && isDoubleThree(i)) banSet.add(i); } return banSet; }
+const banned = (p, i) => p === 1 && bans().has(i);
 const WM = [0, 2, 14, 100, 700], WO = [0, 2, 18, 260, 0];
 function evalB(b, me) {
   let s = 0, opF = false; const myF = new Set();
   for (const w of WIN) { let m = 0, o = 0, e = -1, dead = false; for (const i of w) { if (NZ[i]) { dead = true; break; } const v = b[i]; if (v === me) m++; else if (v) o++; else e = i; }
-    if (dead || (m && o)) continue; if (m === 5) return 1e9; if (o === 5) return -1e9; if (o === 4) { opF = true; continue; } if (m === 4) myF.add(e); s += m ? WM[m] : -WO[o]; }
+    if (dead || (m && o)) continue; if (m === 5) { if (exact(b, w, me)) return 1e9; continue; } if (o === 5) { if (exact(b, w, 3 - me)) return -1e9; continue; } if (o === 4) { opF = true; continue; } if (m === 4) myF.add(e); s += m ? WM[m] : -WO[o]; }
   if (opF) return -1e8 + s; if (myF.size >= 2) return 1e7 + s; return s;
 }
 function outcome(b, me) { if (five(b, me)) return 1e9; if (five(b, 3 - me)) return -1e9; return evalB(b, me); }
@@ -79,7 +104,7 @@ function cands(b) {
     for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) { if (inb(x + dx, y + dy) && b[I(x + dx, y + dy)]) { near = true; break; } } if (near) out.push(i); }
   return out;
 }
-function bestNormal(b, me, nf) { let best = { i: -1, v: -Infinity }; for (const i of cands(b)) { b[i] = me; if (nf && five(b, me)) { b[i] = 0; continue; } const v = evalB(b, me) + rand() * 3; b[i] = 0; if (v > best.v) best = { i, v }; } return best; }
+function bestNormal(b, me, nf) { let best = { i: -1, v: -Infinity }; for (const i of cands(b)) { if (me === 1 && banned(1, i)) continue; b[i] = me; if (nf && five(b, me)) { b[i] = 0; continue; } const v = evalB(b, me) + rand() * 3; b[i] = 0; if (v > best.v) best = { i, v }; } return best; }
 function around(i) { const x = X(i), y = Y(i), o = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if ((dx || dy) && inb(x + dx, y + dy)) o.push(I(x + dx, y + dy)); } return o; }
 function lonelyCount(p) { let c = 0; for (let i = 0; i < NN; i++) { if (S.b[i] !== p) continue; const x = X(i), y = Y(i); if (!x || !y || x === N - 1 || y === N - 1) continue; if (around(i).every((j) => !S.b[j])) c++; } return c; }
 const freeCells = () => { const o = []; for (let i = 0; i < NN; i++) if (!S.b[i] && !NZ[i]) o.push(i); return o; };
@@ -275,7 +300,7 @@ const live = () => !view && S.turn === ME && !ui.busy && !S.over && !ui.pick;
 let heat = null, heatKey = '';
 function heatmap() {
   const key = S.b.join('') + NZ.join('') + ME; if (key === heatKey) return heat; heatKey = key; heat = [];
-  for (const i of cands(S.b)) { S.b[i] = ME; let p; if (five(S.b, ME)) p = 1; else { const v = evalB(S.b, ME); p = v <= -1e7 ? 0 : v >= 1e7 ? 0.99 : 1 / (1 + Math.exp(-v / 220)); } S.b[i] = 0; heat.push([i, p]); }
+  for (const i of cands(S.b)) { if (banned(ME, i)) continue; S.b[i] = ME; let p; if (five(S.b, ME)) p = 1; else { const v = evalB(S.b, ME); p = v <= -1e7 ? 0 : v >= 1e7 ? 0.99 : 1 / (1 + Math.exp(-v / 220)); } S.b[i] = 0; heat.push([i, p]); }
   return heat;
 }
 const heatCol = (p) => (p >= 0.8 ? '#e0402a' : p >= 0.6 ? '#f08a24' : p >= 0.4 ? '#f2c230' : p >= 0.2 ? '#33b5a5' : '#4a7bd8');
@@ -309,6 +334,7 @@ function drawTex() {
   }
   const list = view ? view.st : still(); for (const s of list) drawStoneAt(g, P(s.x), P(s.y), s.c, s.a ?? 1, s.s ?? 1, 15);
   if (!view) marks(g);
+  if (live() && ME === 1 && (ui.mode === 'play' || ui.mode === 'confirm')) { g.fillStyle = 'rgba(255,77,77,.9)'; for (const i of bans()) { const x = P(X(i)), y = P(Y(i)); for (let k = -3; k <= 3; k++) { g.fillRect(x + k, y + k, 1, 1); g.fillRect(x + k, y - k, 1, 1); } } }
   if (!view && ui.pend >= 0 && !S.b[ui.pend]) drawStoneAt(g, P(X(ui.pend)), P(Y(ui.pend)), ME, 0.75, 1, 15);
   if (live() && ui.mode === 'alk-aim' && ui.alkI >= 0) {
     const x0 = P(X(ui.alkI)), y0 = P(Y(ui.alkI)), pulse = 11 + (Math.floor(now / 180) % 3);
@@ -656,7 +682,7 @@ function valid(p, a) {
   switch (a.k) {
     case 'tmove': return true;
     case 'brainfail': return !!S.brain[p];
-    case 'place': return cellOk(a.i) && !(S.noFive && makesFive(a.i, p));
+    case 'place': return cellOk(a.i) && !(S.noFive && makesFive(a.i, p)) && !banned(p, a.i);
     case 'fire': return cellOk(a.i) && !!hasItem(p, a.id, 'fire');
     case 'alk': return cellOk(a.i) && !!hasItem(p, a.id, 'alk') && Number.isFinite(a.vx) && Number.isFinite(a.vy) && len(a.vx, a.vy) <= VMAX + 1e-6 && len(a.vx, a.vy) >= VMIN - 1e-6;
     case 'table': case 'neutral': return Number.isInteger(a.c) && a.c >= 0 && a.c < NN && !!hasItem(p, a.id, a.k);
@@ -741,7 +767,7 @@ function hintText() {
     case 'neutral': return s ? '한 번 더 누르면 중립 구역을 만들어요.' : '2×2 중립 구역의 왼쪽 위 칸을 고르세요.';
     case 'pawn': return s ? '한 번 더 누르면 폰이 움직여요.' : '초록 칸으로 이동, 빨강 칸은 잡기예요.';
     case 'confirm': return `${AUG[ui.arm.k].n}: ${AUG[ui.arm.k].s}. 사용을 누르세요.`;
-    default: return (s ? '한 번 더 누르면 놓아요.' : '빈칸을 누르면 미리 보이고, 한 번 더 누르면 놓아요.') + more + (S.noFive ? ' 이번 턴엔 5목 금지.' : '');
+    default: return (s ? '한 번 더 누르면 놓아요.' : '빈칸을 누르면 미리 보이고, 한 번 더 누르면 놓아요.') + more + (S.noFive ? ' 이번 턴엔 5목 금지.' : '') + (ME === 1 && bans().size ? ' 빨간 X는 33 금수 자리예요.' : '');
   }
 }
 // 진행 중인 효과. 상대의 숨은 효과(외톨이, 증강 주기, 카멜레온)는 대국이 끝날 때까지 안 보여요.
@@ -804,7 +830,7 @@ function onTap(gp) {
   const conf = () => { if (ui.sel !== i) { ui.sel = i; upd(); return false; } ui.sel = -1; return true; };
   if (m === 'play' || m === 'confirm') { if (m === 'confirm') { ui.arm = null; ui.mode = 'play'; }
     if (S.b[i]) { if (S.b[i] === ME && S.m[i] && S.m[i].pawn) { ui.mode = 'pawn'; ui.pawnI = i; ui.sel = -1; upd(); } return; }
-    if (NZ[i]) { toast('중립 구역!', '#e8eef8'); return; } if (S.noFive && makesFive(i, ME)) { toast('5목 금지 턴!', '#ffd84a'); return; }
+    if (NZ[i]) { toast('중립 구역!', '#e8eef8'); return; } if (S.noFive && makesFive(i, ME)) { toast('5목 금지 턴!', '#ffd84a'); return; } if (banned(ME, i)) { toast('33 금수!', '#ff4d4d'); ui.sel = -1; return; }
     if (conf()) submit({ k: 'place', i }); return; }
   if (m === 'pawn') { if (i === ui.pawnI) { ui.mode = 'play'; ui.pawnI = -1; ui.sel = -1; upd(); return; } const mv = pawnMoves(ui.pawnI).find((q) => q.to === i); if (!mv) return; if (conf()) { const f = ui.pawnI; ui.mode = 'play'; ui.pawnI = -1; submit({ k: 'pawn', from: f, to: i }); } return; }
   const it = ui.arm; if (!it) return;
@@ -954,6 +980,7 @@ addEventListener('resize', layout); layout();
 window.omokState = () => JSON.parse(JSON.stringify(S));
 window.omokUI = () => ({ offer: myPick() ? ui.pick.offer : null, mode: ui.mode, busy: ui.busy, acting: ui.acting, pick: !!ui.pick, pickMine: myPick(), timer: TM.kind, land: ui.land, phase: ui.phase, net: MODE, me: ME, room: roomCode, seq: S && S.seq, hits: ui.hits.map((h) => [h.id, h.x, h.y, h.w, h.h]) });
 window.omokBest = () => bestNormal(S.b.slice(), ME, S.noFive).i;
+if (QS.has('rulestest')) window.omokRules = { five: (b, c) => !!five(b, c), bans: (b) => { const o = S.b; S.b = b; banKey = ''; const r = [...bans()]; S.b = o; banKey = ''; return r; }, load: (b) => { S.b = b.slice(); S.m = Array(NN).fill(null); banKey = ''; heatKey = ''; upd(); } };
 async function boot() {
   if (!QS.has('q')) { try { const u = new URL(location.href); u.searchParams.set('q', 'auto'); history.replaceState(null, '', u); } catch (_) { /* keep the url */ } }
   try { $('name').value = localStorage.getItem('omok.name') || ''; } catch (_) { /* */ }
