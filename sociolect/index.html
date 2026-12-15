@@ -2592,8 +2592,15 @@ stages={dict:ex0d,ai:ex0f,showing:'ai',aiLabel:'예시 결과 · '+finalLabel(ex
 showRes(ex0f,stages.aiLabel);stageBtn();showDet(ex0d.det);
 if(GI[dst0]&&typeof draft==='string'&&draft.trim()&&draft!==EX0.text){dst.value=dst0;if(GI[src0]){src.value=src0;$('#manual').open=true}inp.value=draft;stages=null;stageBtn();showDet(null);$('#mode').textContent='예시 결과 · 입력 칸은 지난번 문장이에요'}
 descs();exChips();
-$('#donly').checked=LS.get('sbt.donly',false)===true;
-$('#donly').onchange=()=>LS.set('sbt.donly',$('#donly').checked);
+/* claude.ai 밖(GitHub Pages 등)에서는 AI를 쓸 수 없으니 ‘사전만 쓰기’를 처음부터 켜 둠 */
+const offClaude=!window.claude&&!/claude/i.test(location.hostname);
+$('#donly').checked=offClaude?LS.get('sbt.donly',true)!==false:LS.get('sbt.donly',false)===true;
+if(offClaude) $('#donly').parentElement.querySelector('.small').textContent='claude.ai 밖에서 열어서 AI를 쓸 수 없어요. 그래서 처음부터 켜 두었어요. 사전에 없는 말은 원문 그대로 남아요.';
+const donlyTip=$('#donly').parentElement.querySelector('.small'),donlyTip0='AI를 부르지 않아 Claude 사용량이 나가지 않아요. 사전에 없는 말은 원문 그대로 남아요.';
+let donlyTouched=false;
+$('#donly').onchange=()=>{donlyTouched=true;LS.set('sbt.donly',$('#donly').checked)};
+/* Claude 연결이 늦게 붙는 경우: 나중에라도 붙으면 원래대로 되돌림 */
+if(offClaude) setTimeout(()=>{if(window.claude&&!donlyTouched){$('#donly').checked=LS.get('sbt.donly',false)===true;donlyTip.textContent=donlyTip0}},1500);
 $('#min').value=MULTI0.text;renderMPick();renderMulti(MULTI0.items,'예시 결과예요. 문장을 바꾸고 ‘여러 말투로 보기’를 누르면 새로 만듭니다.');
 persist();showMe();route();
 }
