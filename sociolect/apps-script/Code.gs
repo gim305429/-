@@ -31,21 +31,6 @@ const PER_DEVICE = 5;
 const DAILY_MAX = 300;
 const CACHE_SEC = 600;
 
-/* ---------- 메뉴 ---------- */
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('사회 방언 사전')
-    .addItem('승인한 제안 사전에 넣기', 'applyApproved')
-    .addItem('고친 사전 바로 보이게 하기', 'clearCache')
-    .addSeparator()
-    .addItem('처음 설정 다시 하기', 'setup')
-    .addToUi();
-}
-
-/* '사전' 탭을 손으로 고치면 통역기가 바로 새 사전을 받도록 캐시를 비움 */
-function onEdit(e) {
-  try { if (e && e.range && e.range.getSheet().getName() === DICT) clearCache(); } catch (err) {}
-}
-
 /* ---------- 처음 설정 ---------- */
 function setup() {
   const ss = SpreadsheetApp.getActive();
@@ -93,7 +78,28 @@ function setup() {
   });
 
   clearCache();
+  onOpen();
   say(notes.concat('제안 탭과 설명 탭을 준비했어요. 이제 배포 → 새 배포 → 웹 앱으로 배포하세요.').join('\n'));
+}
+
+/* ---------- 메뉴 ---------- */
+/* 시트를 열 때 메뉴를 붙임. 편집기에서 직접 실행하면 시트 화면이 없어서 메뉴를 붙일 수 없으니 그냥 넘어감 */
+function onOpen() {
+  try {
+    SpreadsheetApp.getUi().createMenu('사회 방언 사전')
+      .addItem('승인한 제안 사전에 넣기', 'applyApproved')
+      .addItem('고친 사전 바로 보이게 하기', 'clearCache')
+      .addSeparator()
+      .addItem('처음 설정 다시 하기', 'setup')
+      .addToUi();
+  } catch (err) {
+    console.log('onOpen은 시트를 열 때 저절로 실행돼요. 처음 설정은 함수 목록에서 setup을 골라 실행하세요.');
+  }
+}
+
+/* '사전' 탭을 손으로 고치면 통역기가 바로 새 사전을 받도록 캐시를 비움 */
+function onEdit(e) {
+  try { if (e && e.range && e.range.getSheet().getName() === DICT) clearCache(); } catch (err) {}
 }
 
 function dressDict(sh) {
