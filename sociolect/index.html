@@ -66,6 +66,7 @@ body[data-v=translate] .top{padding-bottom:112px}
         <a href="#translate" data-v="translate">통역</a>
         <a href="#dict" data-v="dict">말투 사전</a>
         <a href="#test" data-v="test">말투 테스트</a>
+        <a href="#quiz" data-v="quiz">말투 퀴즈</a>
         <a href="#saved" data-v="saved">단어장 <span id="savedN"></span></a>
       </nav>
     </claude-header>
@@ -212,6 +213,7 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
     <div class="chips" id="dsubs" hidden aria-label="판교 IT 분류"></div>
     <div class="dfil"><input id="dq" type="search" placeholder="말, 뜻, 유래로 찾기" aria-label="사전 검색"></div>
     <p class="small mut" id="dn"></p>
+    <p class="small mut" id="dsrc"></p>
     <div class="grid" id="dl"></div>
     <p class="small mut" style="margin-top:20px">특정 집단을 깎아내리는 비하·혐오 표현은 싣지 않았습니다. 통역 중에 그런 표현이 나오면 뜻을 풀지 않고 주의 안내를 보여 줍니다.</p>
   </div>
@@ -240,10 +242,30 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
 <section id="v-test" class="view band" hidden aria-labelledby="th">
   <div class="wrap">
     <h2 id="th">내 말투는 몇 년생?</h2>
-    <p class="mut" style="max-width:66ch">13개 질문에 답하면 내 말투가 어느 세대에 가까운지, 어떤 집단 말투에 익숙한지 보여 줍니다. 결과는 통역기의 ‘출발 말투’로 바로 쓸 수 있어요.</p>
+    <p class="mut" style="max-width:66ch">13개 질문에 답하면 내 말투가 어느 세대에 가까운지, 어떤 집단 말투에 익숙한지 보여 줍니다. 결과가 나오면 ‘내 말투로 통역하기’로 표준어 문장을 내 말투로 바꿔 볼 수 있어요.</p>
     <div class="card test" id="tq"></div>
     <div id="tres" hidden></div>
     <p class="small mut" style="max-width:70ch;margin-top:18px">문항과 점수 기준은 이 앱이 재미로 정한 것으로, 학술 조사 결과가 아닙니다. 끝까지 답하면 고른 보기 번호만 이름 없이 저장돼 다른 응답과 함께 집계되며, 이 페이지를 볼 수 있는 사람은 집계를 볼 수 있습니다. 방문자가 적으면 저장된 시각으로 누구 응답인지 짐작될 수도 있습니다.</p>
+  </div>
+</section>
+
+<style>
+.qz .opts button.ok{border-color:#1f9d55;box-shadow:inset 0 0 0 2px #1f9d55;background:light-dark(#e8f7ee,#12301f)}
+.qz .opts button.no{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--hl)}
+.qz .opts button:disabled{cursor:default;opacity:1;color:inherit}
+.qmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.qexp{margin-top:14px;border-radius:14px;background:var(--soft);padding:14px 16px;line-height:1.6}
+.qexp p{margin:4px 0 0}
+.qexp .vd{font-weight:700;font-size:17px;margin:0}
+.qstart .chips{margin:10px 0 16px}
+.qwrong{display:grid;gap:8px;margin-top:12px}
+.qwrong div{border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+</style>
+<section id="v-quiz" class="view band" hidden aria-labelledby="qh">
+  <div class="wrap">
+    <h2 id="qh">말투 퀴즈</h2>
+    <p class="mut" style="max-width:66ch">말투 사전에서 10문제를 뽑아요. 은어의 뜻을 맞히거나, 표준어를 그 말투로 바꿔 보세요. 틀린 말은 끝나고 단어장에 모아 둘 수 있어요.</p>
+    <div class="card test qz" id="qz"></div>
   </div>
 </section>
 
@@ -1193,7 +1215,7 @@ const NEW3=[
 ["press", "나와바리", "출입처", "기자가 맡아서 드나드는 취재 구역이나 기관", "이 앱에서 추가", "", "일본어 縄張り(なわばり, 세력 범위)", "이번 달부터 나와바리가 국회로 바뀌었어.", "", 0, "R1R2", "일상에서는 ‘세력권, 구역’이라는 뜻으로 써요.", "", 2],
 ["press", "미다시", "제목", "기사 제목", "이 앱에서 추가", "", "일본어 見出し(みだし, 표제)", "미다시 좀 더 세게 뽑아 봐.", "", 0, "R1", "", "", 2],
 ["press", "우라까이", "베껴 고쳐 쓰기", "남의 기사를 문장만 조금 바꿔 자기 기사처럼 쓰는 일. 표절로 문제가 됨", "이 앱에서 추가", "", "일본어 裏返し(うらがえし, 뒤집기)", "남의 기사 우라까이하지 마.", "", 0, "R1R4", "", "", 2],
-["press", "반까이", "만회 기사", "다른 매체에 물먹은 뒤 그 손실을 만회하려고 쓰는 기사", "이 앱에서 추가", "", "일본어 挽回(ばんかい, 만회)", "물먹은 거 반까이할 기사 찾아 와.", "", [["반까이", "만회 기사"], ["반카이", "만회 기사"]], "R3", "", "", 2],
+["press", "반까이", "만회", "다른 매체에 물먹은 뒤 그 손실을 만회하려고 쓰는 기사", "이 앱에서 추가", "", "일본어 挽回(ばんかい, 만회)", "물먹은 거 반까이할 기사 찾아 와.", "", [["반까이", "만회"], ["반카이", "만회"]], "R3", "", "", 2],
 ["press", "물먹다", "특종을 놓치다", "다른 매체가 먼저 보도해 낙종하다", "이 앱에서 추가", "", "", "어제 그 건 완전히 물먹었어.", "", 0, "F", "", "", 2],
 ["press", "킬", "기사 빼기", "이미 쓴 기사를 싣지 않기로 하고 빼는 일", "이 앱에서 추가", "", "영어 kill", "그 기사는 데스크에서 킬됐어.", "", [["킬$", "기사 빼기"]], "R1", "", "", 0],
 ["press", "입봉", "첫 단독 연출", "PD·작가 등이 처음으로 주체가 되어 작품을 맡음", "이 앱에서 추가", "", "일본어 一本(いっぽん)에서 온 것으로 봄", "올해 드디어 입봉했어.", "", 0, "R5", "", "", 2],
@@ -1599,7 +1621,7 @@ const NEWG=[
 ["teen", "사바사", "사람마다 다름", "사람 by 사람", "기본 반응·평가", "메신저·온라인 · 영어와 한국어를 섞은 줄임말", "", "그건 사바사라서 정답이 없어.", "사람마다 다르다.", 0, "U6", "", "", 2],
 ["teen", "케바케", "경우마다 다름", "케이스 바이 케이스", "기본 반응·평가", "일상·메신저 · 영어 표현을 줄여 사용", "", "가능한지는 케바케야.", "상황에 따라 다르다.", 0, "U6", "", "", 1],
 ["teen", "복불복", "", "운에 따라 결과가 달라짐", "기본 반응·평가", "일상 · 청소년 전용 표현은 아님", "", "자리 배정은 복불복이야.", "결과를 예측하기 어렵다.", 0, "U6", "", "", -1],
-["teen", "현타", "허탈함", "현실 자각 타임", "기본 반응·평가", "일상·메신저 · 감정 상태를 나타냄", "", "게임하다 숙제 생각나서 현타 왔어.", "갑자기 현실을 실감해 허탈해짐.", 0, "U6", "", "", 1],
+["teen", "현타", "허탈감", "현실 자각 타임", "기본 반응·평가", "일상·메신저 · 감정 상태를 나타냄", "", "게임하다 숙제 생각나서 현타 왔어.", "갑자기 현실을 실감해 허탈해짐.", 0, "U6", "", "", 1],
 ["teen", "현생", "현실 생활", "현실 생활", "기본 반응·평가", "온라인·게임 · 온라인 활동과 대비", "", "시험 기간이라 현생 살러 간다.", "온라인 활동과 대비되는 실제 생활.", 0, "U6", "", "", 1],
 ["teen", "멘붕", "정신적 혼란", "멘탈 붕괴", "기본 반응·평가", "일상 · 과장된 일상 표현", "", "갑자기 일정이 바뀌어서 멘붕 왔어.", "큰 충격이나 혼란을 겪음.", 0, "U6", "", "", 1],
 ["teen", "웃안웃", "웃기지만 웃을 수 없음", "웃긴데 웃을 수 없음", "기본 반응·평가", "메신저·온라인 · 웃픈과 비슷한 맥락", "", "숙제가 또 늘었네. 웃안웃.", "상황이 황당하거나 씁쓸하다.", 0, "U6", "", "", 2],
@@ -1610,7 +1632,7 @@ const NEWG=[
 ["teen", "아싸", "어울리지 않는 사람", "아웃사이더", "기본 반응·평가", "학교·온라인", "", "혼자 있는 걸 좋아한다고 아싸라고 단정할 수는 없어.", "무리와 어울리지 않는 사람.", 0, "U6", "사람을 낙인찍는 말로 쓰지 않도록 주의", "", 1],
 ["teen", "급식체", "", "학교 급식 세대의 인터넷식 말투", "학교·일상", "온라인·학교", "", "급식체 표현은 세대에 따라 다르게 느껴질 수 있어.", "학생들이 온라인에서 쓰는 유행어 중심 말투.", 0, "U6", "비하 표현으로 사용되기도 하므로 맥락 주의", "", -1],
 ["teen", "수행", "수행평가", "수행평가", "학교·일상", "학교 · 학교 내부 축약어", "", "이번 주 수행이 세 개야.", "수행평가 과제나 평가.", 0, "U6", "", "", 0],
-["teen", "수행평가 폭탄", "수행평가가 한꺼번에 몰림", "수행평가가 한꺼번에 몰림", "학교·일상", "학교 · 비유적 표현", "", "이번 주 수행평가 폭탄이야.", "과제가 짧은 기간에 집중되어 있다.", 0, "U6", "", "", 1],
+["teen", "수행평가 폭탄", "수행평가가 몰린 상황", "수행평가가 한꺼번에 몰림", "학교·일상", "학교 · 비유적 표현", "", "이번 주 수행평가 폭탄이야.", "과제가 짧은 기간에 집중되어 있다.", 0, "U6", "", "", 1],
 ["teen", "벼락치기", "", "시험 직전에 몰아서 공부함", "학교·일상", "학교·일상 · 일반어이지만 학생 대화에서 자주 사용", "", "어제부터 벼락치기 중이야.", "시험 직전에 급하게 공부한다.", 0, "U6", "", "", -1],
 ["teen", "내신", "", "학교생활기록부에 반영되는 교과 성적", "학교·일상", "학교 · 정식 교육 용어", "", "이번 학기 내신 관리가 중요해.", "학교 성적을 말한다.", 0, "U6", "", "", -1],
 ["teen", "모고", "모의고사", "모의고사", "학교·일상", "학교 · 줄임말", "", "이번 달 모고 범위 확인했어?", "실제 시험과 비슷한 형식의 연습 시험.", 0, "U6", "", "", 1],
@@ -1707,7 +1729,7 @@ const NEWG=[
 ["teen", "하타치", "평균 이하", "평균보다 낮은 수준", "관계·감정·유행", "온라인·일상 · 비격식·평가 표현", "", "오늘 경기력은 하타치였어.", "기대보다 좋지 않다.", 0, "U6", "", "", 2],
 ["mz", "킹받다", "몹시 화나다", "매우 짜증 나거나 약이 오르다", "일상·반응", "메신저·일상", "", "일부러 약 올리니까 킹받네.", "정말 짜증 난다.", 0, "U7", "장난스럽게도 쓰이며 상대에 따라 무례하게 들릴 수 있음", "", 2],
 ["mz", "빡세다", "고되다", "힘들거나 강도가 높다", "일상·반응", "일상·직장 · 구어체", "", "이번 주 일정 진짜 빡세다.", "매우 힘들다.", 0, "U7", "", "", 1],
-["mz", "현타", "허탈함", "현실 자각 타임", "일상·반응", "일상·온라인 · 문맥에 따라 가벼운 허탈감부터 큰 실망까지 표현", "", "월급 확인하고 현타 왔어.", "갑자기 현실을 실감해 허탈해지다.", 0, "U7", "", "", 1],
+["mz", "현타", "허탈감", "현실 자각 타임", "일상·반응", "일상·온라인 · 문맥에 따라 가벼운 허탈감부터 큰 실망까지 표현", "", "월급 확인하고 현타 왔어.", "갑자기 현실을 실감해 허탈해지다.", 0, "U7", "", "", 1],
 ["mz", "멘붕", "정신적 혼란", "멘탈 붕괴", "일상·반응", "일상·직장 · 과장된 일상 표현", "", "갑자기 일정 바뀌어서 멘붕 왔어.", "큰 충격이나 혼란을 겪다.", 0, "U7", "", "", 1],
 ["mz", "찐이다", "진짜다", "진짜다, 진정성이 있다", "일상·반응", "일상·온라인 · 강조 표현", "", "이 집 커피 맛 찐이다.", "정말 그렇다.", 0, "U7", "", "", 1],
 ["mz", "레전드", "대단한 일", "전설적일 정도로 대단한 상황", "일상·반응", "일상·온라인 · 칭찬·비판 모두 가능", "", "이번 공연은 레전드였어.", "정말 인상적이다.", 0, "U7", "", "", 0],
@@ -1756,7 +1778,7 @@ const NEWG=[
 ["mz", "월루", "일 안 하고 월급 받는 사람", "월급 루팡", "직장·업무", "직장·온라인", "", "오늘은 일이 없어서 월루 중이네.", "일을 거의 하지 않으면서 월급을 받는다는 자조적 표현.", 0, "U7", "자기비하·농담으로 쓰임", "", 2],
 ["mz", "일잘러", "일 잘하는 사람", "일을 잘하는 사람", "직장·업무", "직장 · 줄임말", "", "그분은 진짜 일잘러야.", "업무 능력이 뛰어난 사람.", 0, "U7", "", "", 2],
 ["mz", "프로일잘러", "일을 매우 잘하는 사람", "일을 능숙하고 꾸준히 잘하는 사람", "직장·업무", "직장 · 칭찬 표현", "", "팀에 프로일잘러가 있으면 든든해.", "업무를 능숙하게 처리하는 사람.", 0, "U7", "", "", 2],
-["mz", "업무 폭탄", "일이 한꺼번에 몰림", "업무가 한꺼번에 몰림", "직장·업무", "직장 · 비유적 표현", "", "월요일부터 업무 폭탄이야.", "짧은 기간에 일이 많이 주어졌다.", 0, "U7", "", "", 1],
+["mz", "업무 폭탄", "일이 몰린 상황", "업무가 한꺼번에 몰림", "직장·업무", "직장 · 비유적 표현", "", "월요일부터 업무 폭탄이야.", "짧은 기간에 일이 많이 주어졌다.", 0, "U7", "", "", 1],
 ["mz", "보고 라인", "", "보고가 전달되는 순서나 체계", "직장·업무", "직장 · 실제 업무 용어", "", "보고 라인 확인하고 공유할게.", "누구에게 어떤 순서로 보고하는지 정한 체계.", 0, "U7", "", "", -1],
 ["mz", "컨펌", "승인", "확인 및 승인", "직장·업무", "직장·마케팅 · 영어 confirm에서 온 표현", "", "최종 시안 컨펌받았어.", "내용을 확인하고 승인한다.", 0, "U7", "", "", 1],
 ["mz", "피드백", "의견", "의견이나 개선점", "직장·업무", "직장·학교 · 일반적인 업무 용어", "", "초안에 피드백 부탁해.", "결과물에 대한 평가와 조언.", 0, "U7", "", "", 0],
@@ -2110,6 +2132,269 @@ const WT_OLD={
  newbie:{혹시:-1,'!!':-1,죄송한데요:0,넵:0},eul:{'양해 부탁드립니다':0}
 };
 D.forEach(d=>{if(d.wt===undefined){const m=WT_OLD[d.g];d.wt=m&&m[d.w]!==undefined?m[d.w]:1}});
+/* 표준어 → 말투 방향에서 쓸 짝: 말투|그 말투의 말|표준어(; 로 여러 개). ‘가→나’는 가를 나로, 둘 다 ‘-다’로 끝나면 활용형까지 바꿈 */
+const REV_SRC=`teen|ㄹㅇ|진짜; 정말로
+teen|ㅇㅇ|응
+teen|ㅇㅈ|인정
+teen|ㄱㅅ|고마워
+teen|ㅈㅅ|미안해
+teen|ㅊㅋ|축하해
+teen|ㅁㄹ|몰라
+teen|킹받네|짜증 나다→킹받다; 짜증나다→킹받다
+teen|개이득|완전 이득; 큰 이득
+teen|찐친|절친; 진짜 친한 친구
+teen|프사|프로필 사진
+teen|점메추|점심 메뉴 추천
+teen|저메추|저녁 메뉴 추천
+teen|스포|스포일러
+teen|인생샷|가장 잘 나온 사진; 인생 사진
+teen|최애|가장 좋아하는 사람
+teen|손절|관계를 끊다→손절하다; 연을 끊다→손절하다
+teen|현타|허탈감
+teen|갓생|부지런한 생활
+teen|떡상|급상승
+teen|떡락|급하락
+teen|오운완|오늘 운동 완료; 오늘 운동 끝
+teen|웃프다|웃기면서 슬프다→웃프다
+teen|기빨리다|기운이 빠지다→기빨리다; 진이 빠지다→기빨리다
+teen|맞팔|서로 팔로우
+teen|TMI|쓸데없는 이야기
+teen|멘붕|정신적 혼란; 멘탈 붕괴
+teen|느좋|느낌 좋음; 분위기 좋음
+teen|갑분싸|갑자기 분위기가 싸해짐
+mz|ㄹㅇ|진짜
+mz|ㄱㅊ|괜찮아
+mz|킹받다|짜증 나다→킹받다; 짜증나다→킹받다
+mz|빡세다|힘들다→빡세다; 고되다→빡세다
+mz|칼퇴|정시 퇴근
+mz|컨펌|승인
+mz|팔로업|후속 조치; 후속 확인
+mz|리마인드|다시 알림
+mz|워라밸|일과 삶의 균형
+mz|일잘러|일 잘하는 사람
+mz|현타|허탈감
+mz|갓생|부지런한 생활
+mz|소확행|작지만 확실한 행복
+mz|내돈내산|내 돈으로 산 것; 내 돈 주고 산 것
+mz|얼라인하다|방향을 맞추다→얼라인하다
+mz|노티하다|알리다→노티하다
+mz|어그리하다|동의하다→어그리하다
+mz|디벨롭하다|발전시키다→디벨롭하다
+mz|아젠다|안건
+mz|킥오프|시작 회의; 첫 회의
+mz|마일스톤|중간 목표
+mz|러프하게|대략적으로; 대충
+mz|레퍼런스|참고 자료
+mz|피드백|의견
+mz|리소스|자원
+x|금번|이번
+x|차주|다음 주
+x|금주|이번 주
+x|익일|다음 날
+x|당사|우리 회사
+x|귀사|그쪽 회사; 상대 회사
+x|유선으로|전화로
+x|품의 올리다|결재 요청하다→품의 올리다
+x|취합하다|모아 정리하다→취합하다
+x|상기 내용|위의 내용; 위 내용
+x|하기 내용|아래 내용
+x|검토 요망|검토 부탁드립니다; 검토해 주세요
+x|재가 바랍니다|승인 부탁드립니다
+x|차질 없이|문제없이; 문제 없이
+x|만전을 기하다|빈틈없이 준비하다→만전을 기하다
+x|유념하다|꼭 기억하다→유념하다; 명심하다→유념하다
+x|숙지하다|잘 익혀 두다→숙지하다
+senior|곤색|남색
+senior|쓰메끼리|손톱깎이
+senior|와리바시|나무젓가락
+senior|벤또|도시락
+senior|난닝구|러닝셔츠
+senior|다라이|대야
+senior|쓰레빠|슬리퍼
+senior|오봉|쟁반
+senior|고뿔|감기
+pangyo|아삽|급한 건; 최대한 빨리→아삽으로
+pangyo|팔로업|후속 조치
+pangyo|블로커|막는 문제; 걸림돌
+pangyo|백로그|할 일 목록
+pangyo|R&R|역할 분담
+pangyo|머지|병합
+pangyo|릴리즈|정식 출시; 출시
+pangyo|핫픽스|긴급 수정
+pangyo|픽스|확정
+pangyo|디스커션|논의
+pangyo|싱크 맞추기|의견을 맞추다→싱크를 맞추다; 의견 조율
+pangyo|알라인|방향 조율
+pangyo|킥오프|시작 회의
+pangyo|데드라인|마감 기한
+pangyo|업데이트|진행 상황 공유
+pangyo|에스컬레이션|상부 보고
+pangyo|이슈|문제
+pangyo|슬랙|업무 메신저
+pangyo|얼터안|대안
+pangyo|타임라인|일정
+pangyo|듀데잇|마감일
+pangyo|로드맵|장기 계획
+pangyo|스코프|범위
+pangyo|워크로드|업무량
+pangyo|디펜던시|의존 관계
+pangyo|어사인|배정
+pangyo|컨센서스|합의
+pangyo|원온원|일대일 면담
+pangyo|리소스|업무 여력; 인력
+pangyo|러프하다|대략적으로→러프하게
+pangyo|뭉개다|미루다→뭉개다
+pangyo|레이즈하다|문제를 제기하다→레이즈하다
+pangyo|핑 주다|연락하다→핑 주다
+pangyo|오너십|책임감
+pangyo|레슨런|교훈
+pangyo|피보팅|방향 전환
+pangyo|롤백|원상 복구; 되돌리기
+site|오야지|반장
+site|공구리|콘크리트
+site|아시바|작업 발판; 비계
+site|시마이|마무리
+site|구루마|수레
+site|빠루|쇠지렛대
+site|화이바|안전모
+site|마끼자|줄자
+site|간조|품삯; 일당
+site|노가다|막일; 막노동
+site|신마이|신참; 신입
+site|데모도|조력공
+site|데나오시|재시공
+site|기레빠시|자투리
+site|뼁끼|페인트
+site|함바|현장 식당
+site|야리끼리|할당제
+site|메지|줄눈
+site|바라시|해체
+site|가꾸목|각목
+site|뽐뿌|펌프
+site|갑빠|천막
+site|헤베|제곱미터
+site|루베|세제곱미터
+site|뎃빵|우두머리
+army|FM|원칙
+army|고참|선임
+army|신삥|신병
+army|내무반|생활관
+army|말출|마지막 휴가
+army|땡보|편한 보직
+army|짱박히다|숨다→짱박히다
+army|뺑이치다|고생하다→뺑이치다
+army|쿠사리|핀잔
+army|말년|전역 직전
+army|화이바|방탄 헬멧
+army|뽀글이|봉지 라면
+army|깔깔이|방상 내피
+army|모포|담요
+army|가라|가짜
+army|유도리|융통성
+army|시마이|마무리
+army|빡세다|고되다→빡세다; 힘들다→빡세다
+army|꿀빨다|편하게 지내다→꿀빨다
+army|PX|부대 매점; 매점
+army|짬밥|군대 밥
+army|구보|달리기
+army|왕고|최선임
+army|각 잡다|반듯하게 정리하다→각 잡다
+gamer|ㄹㅇ|진짜
+gamer|ㄱㄱ|가자
+gamer|트롤|방해꾼
+gamer|캐리|활약
+gamer|던지다|망치다→던지다
+gamer|버스 타다|덕을 보다→버스 타다
+gamer|너프|약화
+gamer|버프|강화
+gamer|뉴비|초보; 초보자
+gamer|고인물|고수
+gamer|현질|유료 결제; 과금
+gamer|한타|팀 전투
+gamer|억까|억지 비난
+gamer|뇌절|지나친 반복
+gamer|사기캐|지나치게 강한 캐릭터
+gamer|에임|조준
+gamer|리스폰|부활
+gamer|막타|마지막 공격
+gamer|존버|버티기
+gamer|똥손|서툰 솜씨
+press|야마|핵심
+press|엠바고|보도 유예
+press|오프 더 레코드|비보도
+press|나와바리|출입처; 담당 구역
+press|미다시|제목
+press|물먹다|특종을 놓치다→물먹다
+press|톱기사|머리기사
+press|팩트체크|사실 확인
+press|워딩|표현; 발언 내용
+press|생방|생방송
+press|송고|기사 전송
+press|데스크|편집 책임자
+press|우라까이|베껴 쓰기
+press|반까이|만회
+gov|금일|오늘
+gov|금번|이번
+gov|익일|다음 날
+gov|상기|위의
+gov|하기와 같이|아래와 같이
+gov|송부하다|보내다→송부하다
+gov|제고하다|높이다→제고하다
+gov|지양하다|피하다→지양하다
+gov|갈음하다|대신하다→갈음하다
+gov|참고 바랍니다|참고해 주세요; 참고하세요
+gov|협조 바랍니다|협조해 주세요
+gov|숙지하다|잘 익혀 두다→숙지하다
+gov|유념하다|꼭 기억하다→유념하다
+gov|소정의|정해진
+gov|일체|전부
+gov|가료|치료
+gov|시건|잠금
+gov|거마비|교통비
+gov|이첩하다|다른 부서로 넘기다→이첩하다
+gov|만전을 기하다|빈틈없이 준비하다→만전을 기하다
+gov|차질 없이|문제없이
+food|86|품절
+food|오더|주문
+food|프렙|사전 준비; 밑준비
+food|커버|손님 수
+food|브레이크|휴식 시간→브레이크 타임
+food|웨이팅|대기
+food|노쇼|예약 부도
+food|컴프|무료 제공
+food|체크|계산서
+food|플레이팅|접시 담기; 담음새
+food|블랜칭|데치다→블랜칭하다
+food|시그니처|대표 메뉴
+food|업셀링|추가 판매
+food|푸드 코스트|식재료 원가
+food|퍼스트 인 퍼스트 아웃|선입선출→FIFO
+food|미장플라스|조리 전 준비
+food|가니시|곁들임 장식
+med|NPO|금식
+med|Hx|병력
+med|Dx|진단
+med|Tx|치료
+med|Sx|증상
+med|바이탈|활력 징후
+med|폴리|소변줄
+med|응급실(ER)|응급실→ER
+med|중환자실(ICU)|중환자실→ICU
+med|심전도(ECG/EKG)|심전도→ECG
+med|차팅|기록 작성; 차트 작성
+med|컨설트|다른 과 자문 요청; 협진 의뢰
+med|WBC|백혈구
+med|F/U|추적 관찰
+med|WNL|정상 범위
+med|PRN|필요할 때 투여; 필요시
+med|BID|하루 두 번
+med|TID|하루 세 번
+med|STAT|즉시
+med|POD|수술 후 경과일
+newbie|넵|네`;
+REV_SRC.split('\n').forEach(l=>{const [g,w,items]=l.split('|');const d=D.find(x=>x.g===g&&x.w===w);if(d) d.rev=items});
+/* 예전 형식(k→r 한 쌍)은 찾을 말 짝과 표준어 짝으로 바꿔 둠: 시트·CSV와 같은 모양 */
+D.forEach(d=>{if(d.k){d.pairs=[[d.k,d.r]];d.rev=(d.rev?d.rev+'; ':'')+d.r+'~→'+d.k;delete d.k;delete d.r}});
 /* 거꾸로(표준어 → 그 말투) 바꾸지 않을 말: 대화 줄임말은 다른 낱말 속에서 잘못 바뀌기 쉬움 */
 const NOREV=new Set(['gamer|ㄱㄱ','gamer|ㄴㄴ','gamer|ㅇㅇ','gamer|ㅂㅂ','gamer|ㅅㄱ','gamer|ㅇㅈ','gamer|ㄱㅊ','gamer|ㅈㅈ','gamer|실화냐']);
 const rxEsc=a=>a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -2118,24 +2403,29 @@ const STRICT=new Set(['가다','시다','기리','우마','가베','간조','조
 const JOSA_NEXT='[이은는을를도가께한와과로으의만에랑야요하되됐해했함됨돼당]';
 /* 찾을 말 → 정규식: 영문 대소문자 무시, 띄어쓰기 허용(세 글자 이상이면 글자 사이 띄어쓰기도 허용), 뒤에 붙은 조사는 따로 잡음 */
 function rx(a){
+ const glued=a.endsWith('+'),fin=a.endsWith('#');if(glued||fin) a=a.slice(0,-1);
  const strict=a.endsWith('$')||STRICT.has(a);a=a.replace(/\$$/,'');
  const lat=/^[A-Za-z0-9]/.test(a),latEnd=/[A-Za-z0-9]$/.test(a);
  const pre=lat?'(^|[^A-Za-z0-9\u0002])':'(^|[^가-힣\u0002])';
  const chars=[...a.replace(/\s+/g,' ')],loose=a.replace(/\s/g,'').length>=3;
  const body=chars.map(c=>c===' '?'\\s*':rxEsc(c)).join(loose?'\\s?':'').replace(/(\\s\?)?\\s\*(\\s\?)?/g,'\\s*');
- const post=latEnd?'(?![A-Za-z0-9])':(a.length===1||strict?`(?=$|[^가-힣]|${JOSA_NEXT})`:'');
+ const post=fin?'(?=$|[^가-힣])':glued?'(?=[고지게는다던더겠자네죠])':latEnd?'(?![A-Za-z0-9])':(a.length===1||strict?`(?=$|[^가-힣]|${JOSA_NEXT})`:'');
  return new RegExp(pre+body+post+'(?:(이에요|예요|이야|이랑|랑|이나|나|이라고|라고|이라|라|으로|이|가|은|는|을|를|과|와|로|야)(?=$|[^가-힣]))?','gi');
 }
 const RXC=new Map();
 function rxc(k){let r=RXC.get(k);if(!r){r=rx(k);RXC.set(k,r)}r.lastIndex=0;return r}
-const bare=k=>k.replace(/\$$/,'');
+const bare=k=>k.replace(/[$+#]$/,'');
 /* 바뀐 말의 받침에 맞춰 조사 고치기 */
 const JOSA={'이':['이','가'],'가':['이','가'],'은':['은','는'],'는':['은','는'],'을':['을','를'],'를':['을','를'],'과':['과','와'],'와':['과','와'],'이야':['이야','야'],'야':['이야','야'],'이에요':['이에요','예요'],'예요':['이에요','예요'],'이랑':['이랑','랑'],'랑':['이랑','랑'],'이나':['이나','나'],'나':['이나','나'],'이라고':['이라고','라고'],'라고':['이라고','라고'],'이라':['이라','라'],'라':['이라','라'],'으로':['으로','로'],'로':['으로','로']};
 function josa(word,p){
  if(!p) return '';
- const c=word.charCodeAt(word.length-1)-0xAC00;
- if(c<0||c>11171) return p;
- const jong=c%28;
+ const last=word.slice(-1),c=last.charCodeAt(0)-0xAC00;
+ let jong;
+ /* 영문·숫자는 읽는 소리로: L(엘)·M(엠)·N(엔)·R(알), 0·1·3·6·7·8은 받침 있음(1·7·8·L·R은 ㄹ) */
+ if(/[A-Za-z]/.test(last)) jong=/[lr]/i.test(last)?8:/[mn]/i.test(last)?4:0;
+ else if(/[0-9]/.test(last)) jong=/[178]/.test(last)?8:/[036]/.test(last)?1:0;
+ else if(c<0||c>11171) return p;
+ else jong=c%28;
  if(p==='으로'||p==='로') return jong&&jong!==8?'으로':'로';
  return JOSA[p][jong?0:1];
 }
@@ -2155,8 +2445,11 @@ function pairOf(d){
 const SB=0xAC00;
 const dsy=ch=>{const n=ch.charCodeAt(0)-SB;return n<0||n>11171?null:{l:Math.floor(n/588),v:Math.floor(n%588/28),t:n%28}};
 const csy=(l,v,t)=>String.fromCharCode(SB+l*588+v*28+t);
+/* ㅂ 불규칙(굽다→구워, 줍다→주워): 마지막 글자가 이 중 하나면 ‘우’로 바꿔 활용 */
+const IRB=new Set(['굽','줍','눕','춥','덥','쉽','렵','깝','겁','볍','맙','엽','밉']);
 function conjugate(stem,e){
  const d=dsy(stem.slice(-1));if(!d) return null;
+ if(d.t===17&&IRB.has(stem.slice(-1))&&(e==='A'||e==='AS'||e.startsWith('EU:'))) return conjugate(stem.slice(0,-1)+csy(d.l,d.v,0)+'우',e);
  const head=stem.slice(0,-1),prev=head.trim()?dsy(head.trim().slice(-1)):null;
  if(e==='A'||e==='AS'){
   const t=e==='AS'?20:0;
@@ -2211,17 +2504,58 @@ function keysOf(d){
 function swap(text,pairs){
  const slots=[],hits=[];let t=text;
  pairs.sort((x,y)=>bare(y.a).length-bare(x.a).length).forEach(p=>{
-  let m1=null;
+  const hit=Object.assign({},p,{m:null});
   t=t.replace(rxc(p.a),(m0,pre,ps)=>{
    const core=m0.slice(pre.length,m0.length-(ps?ps.length:0));
    if(core.includes('\u0001')) return m0;
-   if(!m1) m1=core;
-   slots.push(p.b+(p.v?(ps||''):josa(p.b,ps)));
+   if(hit.m===null){hit.m=core;hit.first=slots.length}
+   slots.push({t:p.b+(p.v?(ps||''):josa(p.b,ps)),vs:!p.v&&!ps?verbStemOf(p.b):null,n:p.b,hit});
    return pre+'\u0001'+(slots.length-1)+'\u0002';
   });
-  if(m1) hits.push(Object.assign({m:m1},p));
+  if(hit.m!==null) hits.push(hit);
  });
- return {t:t.replace(/\u0001(\d+)\u0002/g,(_,i)=>slots[+i]),hits};
+ t=t.replace(/\u0001(\d+)\u0002(?:(\s?)(하|해|했|한|할|함|합)([가-힣]*))?/g,(m,i,sp,hv,rest)=>{
+  const sl=slots[+i];
+  if(hv===undefined) return sl.t;
+  const v=sl.vs&&(!sp||HADA_SP.test(hv+rest))?verbify(sl.vs,sl.n,hv,rest):null;
+  if(v===null) return sl.t+(sp||'')+hv+rest;
+  if(sl.hit.first===+i){sl.hit.m+=(sp||'')+hv+rest;sl.hit.b=v}
+  return v;
+ });
+ return {t,hits};
+}
+/* 바꿀 말이 ‘미리 치우기’, ‘퇴근하자마자 떠남’처럼 동사를 이름씨로 만든 꼴이면 그 동사 줄기를 돌려줌 */
+const NOMV=new Set(['감기','갑자기','기울기','굵기','단말기','무더기','방열기','분기','이발기','제기','탐지기','필살기','정기','대기','경기','시기','용기','공기','전기','무기','일기','얘기','이야기','분위기','인기','부기','열기','향기','온기','동기','주기','후기','초기','말기','위기','기기','사기','상기','하기','금기','표기','등기','연기','암기','투기','증기','배기','환기','소기','장기','단기','수기','자기','여기','거기','저기','막기','미리보기','돌려 보기','함께 읽기']);
+/* 동사를 ‘-ㅁ’ 꼴 이름씨로 만든 바꿀 말(이것만 ‘하다’가 붙으면 동사로 활용). 선임·신참 같은 보통 이름씨는 넣지 않음 */
+const NOMVERB=new Set(['강함','그만둠','꾸밈','나옴','넘어짐','다름','들뜸','떠남','맞음','몰림','빠짐','싸해짐','쏠림','아픔','알림','없어짐','옮김','은밀함','익힘','좋음','줄어듦','줌','지나감','찢어짐','토함','파래짐','허탈함','흐려짐','넘김','돌려보냄','보냄','세움','올림','지킴','피함','품절됨','없음'])
+function verbStemOf(s){
+ if(!s||/[^가-힣\s·]/.test(s)) return null;
+ const lw=s.split(' ').pop();if(lw.length<2) return null;
+ if(lw.endsWith('기')) return NOMV.has(lw)||NOMV.has(s)||(lw.length<3&&!s.includes(' '))?null:s.slice(0,-1);
+ if(!NOMVERB.has(lw)) return null;
+ const l=dsy(lw.slice(-1));
+ if(lw.endsWith('음')) return s.slice(0,-1);
+ if(l.t===16) return s.slice(0,-1)+csy(l.l,l.v,0);
+ if(l.t===10) return s.slice(0,-1)+csy(l.l,l.v,8);
+ return null;
+}
+/* 띄어 쓴 ‘하다’는 동사로 확실할 때만 붙임(‘한 번’, ‘하나’, ‘하지만’은 아님) */
+const HADA_SP=/^(하(고|자|지|기|게|면|니까|는|려고|러|세요|시|다|며|던|도록|겠)|해|했|할(게|래|까|거|수|때)|합니다|합시다|함)/;
+function verbify(st,nom,hv,rest){
+ const c=(e,r)=>{const x=conjugate(st,e);return x===null?null:x+r};
+ if(hv==='해') return c('A',rest);
+ if(hv==='했') return c('AS',rest);
+ if(hv==='한') return rest.startsWith('테')?null:c('EU:ㄴ',rest);
+ if(hv==='할') return c('EU:ㄹ',rest);
+ if(hv==='함') return nom+rest;
+ if(hv==='합'){const b=conjugate(st,'B');return b===null?null:b.slice(0,-2)+rest}
+ /* ‘하’ 뒤 */
+ if(rest.startsWith('여')) return c('A',rest.slice(1));
+ if(rest.startsWith('였')) return c('AS',rest.slice(1));
+ if(rest.startsWith('는')) return c('N:는',rest.slice(1));
+ if(/^(면|니|려|러|시|세|오)/.test(rest)) return conjugate(st,'EU:'+rest);
+ if(!rest) return null;
+ return st+rest;
 }
 const noteOf=d=>d.m+(d.o?' · '+d.o:'');
 const hitsIn=(d,text)=>d.wt>=0&&keysOf(d).some(([k])=>k&&rxc(k).test(text));
@@ -2258,8 +2592,23 @@ function toStdMulti(text,gs){
  return {t:r.t,ch:r.hits.filter(h=>!once.has(h.d.id+h.m)&&once.add(h.d.id+h.m)).map(h=>({from:h.m,to:h.b,type:h.d.t,note:noteOf(h.d),g:h.d.g})),sub};
 }
 const toStd=(text,g)=>toStdMulti(text,[g]);
+/* ‘표준어에서 바꿀 말’ 칸을 짝으로: 이름씨는 낱말 끝까지, 동사(‘-다’ 둘)는 활용형까지 */
+function revPairs(d){
+ const out=[];
+ (d.rev||'').split(';').map(x=>x.trim()).filter(Boolean).forEach(it=>{
+  const [a,b0]=it.split('→').map(x=>x.trim()),b=b0||d.w;
+  if(a.endsWith('~')){out.push([a.slice(0,-1),b,1]);return}
+  if(a.endsWith('다')&&b.endsWith('다')&&!b.endsWith('이다')){
+   const v={w:a,s:b};const sa=a.slice(0,-1),sb=b.slice(0,-1);
+   verbForms(v).forEach(([k,r])=>out.push([k,r,1]));
+   out.push([sa+'#',conjugate(sb,'A')||sb,1],[sa+'+',sb,1]);
+  } else out.push([/[A-Za-z0-9]$/.test(a)?a:a+'$',b,0]);
+ });
+ return out;
+}
 function fromStd(text,g){
- const pairs=[];
+ const pairs=[],seen=new Set();
+ D.filter(d=>d.g===g&&d.rev).forEach(d=>revPairs(d).forEach(([a,b,v])=>{if(!seen.has(a)){seen.add(a);pairs.push({a,b,v,d})}}));
  D.filter(d=>d.g===g&&d.wt>=1&&!NOREV.has(d.id)&&!/[()]/.test(d.w)).forEach(d=>{
   if(d.pairs){if(d.s&&!d.s.endsWith('다')&&d.s.replace(/\s/g,'').length>=3&&d.pairs.every(p=>p[1]===d.s)) pairs.push({a:d.s,b:d.w,d});return}
   if(d.k){pairs.push({a:d.r,b:d.k,d});return}
@@ -2268,6 +2617,49 @@ function fromStd(text,g){
  });
  const r=swap(text,pairs);
  return {t:r.t,ch:r.hits.map(h=>({from:h.m,to:h.b,type:h.d.t,note:noteOf(h.d)})),sub:[]};
+}
+/* ---------- 사전 ↔ CSV(시트와 같은 열). 깃허브 버전은 dictionary.csv를 읽어 사전을 바꿈 ---------- */
+const CSV_COLS=['말투','말','바꿔 쓸 말','뜻','확인 상태','출처','찾을 말→바꿀 말','표준어에서 바꿀 말','순화어·쉬운 말','유형','원어·유래','예문','주의','분류','쓰임','자동 감지'];
+const WT_LABEL={2:'뚜렷함',1:'보통',0:'흔한 말','-1':'사전에만'};
+function toRow(d){
+ const pr=d.k===''?'(바꾸지 않음)':d.pairs?d.pairs.map(([k,r])=>r?`${k}→${r}`:`${k}(찾기만)`).join('; '):'';
+ return [GI[d.g].name,d.w,d.s||'',d.m||'',d.st||'',d.ref||'',pr,d.rev||'',d.pur||d.pl||'',d.t||'어휘',d.o||'',d.ex||'',d.warn||'',d.c&&d.c!==d.st?d.c:'',d.u||'',WT_LABEL[d.wt]];
+}
+function fromRow(r){
+ const o={};CSV_COLS.forEach((c,i)=>o[c]=(r[i]||'').trim());
+ const g=G.find(x=>x.name===o['말투']);if(!g||!o['말']) return null;
+ const d={g:g.id,w:o['말'],s:o['바꿔 쓸 말'],m:o['뜻'],st:o['확인 상태'],ref:o['출처'],t:o['유형']||'어휘',o:o['원어·유래'],ex:o['예문'],warn:o['주의'],c:o['분류']||o['확인 상태'],u:o['쓰임'],pur:o['순화어·쉬운 말'],id:g.id+'|'+o['말']};
+ const wt=Object.keys(WT_LABEL).find(k=>WT_LABEL[k]===o['자동 감지']);d.wt=wt===undefined?1:+wt;
+ if(o['표준어에서 바꿀 말']) d.rev=o['표준어에서 바꿀 말'];
+ const pr=o['찾을 말→바꿀 말'];
+ if(pr==='(바꾸지 않음)') d.k='';
+ else if(pr) d.pairs=pr.split(';').map(x=>x.trim()).filter(Boolean).map(x=>x.endsWith('(찾기만)')?[x.slice(0,-5),'']:x.split('→').map(y=>y.trim()));
+ if(/^2025년 판교어 총정리/.test(d.ref)) d.src='pdf';
+ return d;
+}
+function parseCSV(t){
+ t=t.replace(/^\ufeff/,'');const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch==='"') q=true;
+  else if(ch===','){row.push(f);f=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n') i++;row.push(f);f='';if(row.some(x=>x!=='')) rows.push(row);row=[]}
+  else f+=ch;
+ }
+ row.push(f);if(row.some(x=>x!=='')) rows.push(row);
+ return rows;
+}
+function toCSV(list){
+ const q=v=>/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+ return '\ufeff'+[CSV_COLS].concat(list.map(toRow)).map(r=>r.map(x=>q(String(x??''))).join(',')).join('\n')+'\n';
+}
+/* 읽은 CSV로 사전 바꾸기. 열이 맞지 않거나 항목이 너무 적으면 그대로 둠 */
+function loadCSV(text){
+ const rows=parseCSV(text);if(!rows.length||rows[0].map(x=>x.trim().replace(/^\ufeff/,'')).join('|')!==CSV_COLS.join('|')) return 0;
+ const list=rows.slice(1).map(fromRow).filter(Boolean);if(list.length<100) return 0;
+ D.length=0;list.forEach(d=>D.push(d));
+ Object.keys(DI).forEach(k=>delete DI[k]);D.forEach(d=>DI[d.id]=d);KC.clear();
+ return list.length;
 }
 /* 문장 속에서 사전에 있는 표현 찾기(바꾸지 않는 용어 포함) */
 function findEntries(text,g){
@@ -2525,11 +2917,11 @@ function renderDict(){
   sb.querySelectorAll('button').forEach(b=>b.onclick=()=>{dsub=b.dataset.c;renderDict()});
  }
  const q=dq.trim();
- const list=D.filter(d=>(!dg||d.g===dg)&&(!dsub||d.c===dsub)&&(!q||[d.w,d.s,d.m,d.o,d.ex,d.c,d.u,d.pl].concat((d.pairs||[]).map(p=>p[0])).some(x=>x&&x.includes(q)))).sort((a,b)=>(a.g==='pangyo'&&!a.src?1:0)-(b.g==='pangyo'&&!b.src?1:0));
+ const list=D.filter(d=>(!dg||d.g===dg)&&(!dsub||d.c===dsub)&&(!q||[d.w,d.s,d.m,d.o,d.ex,d.c,d.u,d.pl,d.pur,d.rev].concat((d.pairs||[]).map(p=>p[0])).some(x=>x&&x.includes(q)))).sort((a,b)=>(a.g==='pangyo'&&!a.src?1:0)-(b.g==='pangyo'&&!b.src?1:0));
  $('#dn').textContent=`${list.length}개`;
  $('#dl').innerHTML=list.map(d=>{
   const alts=d.pairs?d.pairs.map(p=>p[0]).filter(k=>k!==d.w):[];
-  return `<article class="dc"><div class="dt"><span class="term">${esc(d.w)}</span><button type="button" class="sv" data-id="${esc(d.id)}" aria-pressed="${isSaved(d.id)}">${isSaved(d.id)?'저장됨':'저장'}</button></div><div class="meta">${gchip(d.g)}<span class="tag">${esc(d.t)}</span>${d.c&&d.c!==d.st?`<span class="tag">${esc(d.c)}</span>`:''}${d.st?`<span class="tag${/^공식|자료/.test(d.st)?' ok':''}">${esc(d.st)}</span>`:''}</div><p>${esc(d.m)}</p>${d.s?`<p class="alt">바꿔 쓸 말 <b>${esc(d.s)}</b></p>`:'<p class="small mut">바꿔 쓸 말 없음 · 통역할 때 그대로 두고 AI가 필요하면 풀어 씀</p>'}${alts.length?`<p class="small mut">함께 찾는 표기 · ${esc(alts.join(', '))}</p>`:''}${d.pur?`<p class="small">순화어 · ${esc(d.pur)}</p>`:''}${d.pl?`<p class="small">자료의 쉬운 말 · ${esc(d.pl)}</p>`:''}${d.u?`<p class="small mut">쓰임 · ${esc(d.u)}</p>`:''}${d.wt===0?'<p class="small mut">흔한 말 · 이 말투의 다른 표현이 함께 있을 때만 바꿔요</p>':d.wt<0?'<p class="small mut">사전에만 실은 말 · 통역할 때는 찾지 않아요</p>':''}${d.o?`<p class="small mut">${d.g==='site'?'원어':d.src==='pdf'?'원래 말':'유래'} · ${esc(d.o)}</p>`:''}${d.warn?`<p class="small" style="color:var(--acc)">${esc(d.warn)}</p>`:''}${d.ex?`<p class="exq">“${esc(d.ex)}”</p>`:''}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}</article>`;
+  return `<article class="dc"><div class="dt"><span class="term">${esc(d.w)}</span><button type="button" class="sv" data-id="${esc(d.id)}" aria-pressed="${isSaved(d.id)}">${isSaved(d.id)?'저장됨':'저장'}</button></div><div class="meta">${gchip(d.g)}<span class="tag">${esc(d.t)}</span>${d.c&&d.c!==d.st?`<span class="tag">${esc(d.c)}</span>`:''}${d.st?`<span class="tag${/^공식|자료/.test(d.st)?' ok':''}">${esc(d.st)}</span>`:''}</div><p>${esc(d.m)}</p>${d.s?`<p class="alt">바꿔 쓸 말 <b>${esc(d.s)}</b></p>`:'<p class="small mut">바꿔 쓸 말 없음 · 통역할 때 그대로 두고 AI가 필요하면 풀어 씀</p>'}${alts.length?`<p class="small mut">함께 찾는 표기 · ${esc(alts.join(', '))}</p>`:''}${d.pur||d.pl?`<p class="small">순화어·쉬운 말 · ${esc(d.pur||d.pl)}</p>`:''}${d.rev?`<p class="small mut">표준어에서 바꿀 때 · ${esc(d.rev.replace(/~/g,''))}</p>`:''}${d.u?`<p class="small mut">쓰임 · ${esc(d.u)}</p>`:''}${d.wt===0?'<p class="small mut">흔한 말 · 이 말투의 다른 표현이 함께 있을 때만 바꿔요</p>':d.wt<0?'<p class="small mut">사전에만 실은 말 · 통역할 때는 찾지 않아요</p>':''}${d.o?`<p class="small mut">${d.g==='site'?'원어':d.src==='pdf'?'원래 말':'유래'} · ${esc(d.o)}</p>`:''}${d.warn?`<p class="small" style="color:var(--acc)">${esc(d.warn)}</p>`:''}${d.ex?`<p class="exq">“${esc(d.ex)}”</p>`:''}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}</article>`;
  }).join('')||'<p class="mut">찾는 말이 없어요.</p>';
  $('#dl').querySelectorAll('.sv').forEach(b=>b.onclick=()=>{toggleWord(b.dataset.id);const on=isSaved(b.dataset.id);b.setAttribute('aria-pressed',on);b.textContent=on?'저장됨':'저장'});
 }
@@ -2609,14 +3001,73 @@ function renderAgg(all,mine,note){
  }).join('')}</div>`;
 }
 
+/* ---------- 말투 퀴즈: 사전에서 10문제(뜻 맞히기·말투로 바꾸기) ---------- */
+const QZ={g:'',run:null};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const quizOK=d=>d.g!=='std'&&d.wt>=0&&d.s&&!/^-|-$/.test(d.w)&&d.s!==d.w&&d.s.length<=18&&d.w.length<=14&&!d.s.includes(d.w);
+function quizPool(g){return D.filter(d=>quizOK(d)&&(!g||d.g===g))}
+function renderQuizStart(){
+ QZ.run=null;
+ const best=LS.get('sbt.quizbest',{});
+ const gs=G.filter(x=>x.id!=='std'&&quizPool(x.id).length>=8);
+ $('#qz').innerHTML=`<div class="qstart"><p class="qt" style="margin-bottom:4px">어떤 말투로 풀까요?</p><p class="small mut">고른 말투의 사전에서 문제가 나와요. ‘전체’는 모든 말투에서 섞어 내요.</p>
+  <div class="chips" id="qgs">${['',...gs.map(x=>x.id)].map(id=>`<button type="button" data-g="${id}" aria-pressed="${QZ.g===id}">${id?dot(id)+esc(GI[id].name):'전체'}${best[id||'all']!==undefined?` <span class="mut">최고 ${best[id||'all']}</span>`:''}</button>`).join('')}</div>
+  <button type="button" class="go" id="qgo" style="margin-top:0">10문제 시작하기</button></div>`;
+ $('#qgs').querySelectorAll('button').forEach(b=>b.onclick=()=>{QZ.g=b.dataset.g;renderQuizStart()});
+ $('#qgo').onclick=startQuiz;
+}
+function startQuiz(){
+ const pool=shuffle(quizPool(QZ.g).slice()),qs=[];const used=new Set();
+ for(const d of pool){if(qs.length>=10) break;if(used.has(d.w)) continue;used.add(d.w);
+  const rev=d.t!=='화용'&&Math.random()<0.4;
+  const same=quizPool(d.g).filter(x=>x!==d),others=quizPool('').filter(x=>x.g!==d.g);
+  const key=rev?'w':'s',seen=new Set([d[key]]),opts=[];
+  for(const x of shuffle(same.slice()).concat(shuffle(others.slice()))){if(opts.length>=3) break;if(seen.has(x[key])) continue;seen.add(x[key]);opts.push(x)}
+  if(opts.length<3) continue;
+  qs.push({d,rev,opts:shuffle([d,...opts])});
+ }
+ QZ.run={qs,i:0,score:0,wrong:[]};renderQuizQ();
+}
+function renderQuizQ(){
+ const R=QZ.run,q=R.qs[R.i],d=q.d,key=q.rev?'w':'s';
+ const ask=q.rev?`‘${esc(d.s)}’${josa(d.s,'를')}<br>${esc(GI[d.g].name)} 말투로 하면?`:d.t==='화용'?`‘${esc(d.w)}’의 속뜻은?`:`‘${esc(d.w)}’${josa(d.w,'는')} 무슨 뜻일까요?`;
+ $('#qz').innerHTML=`<div class="qmeta">${gchip(d.g)}<span class="small mut">${R.i+1} / ${R.qs.length} · 맞힌 문제 ${R.score}</span></div>
+  <div class="prog" aria-hidden="true"><i style="width:${R.i/R.qs.length*100}%"></i></div>
+  <p class="qt" id="qq">${ask}</p>
+  <div class="opts" role="group" aria-labelledby="qq">${q.opts.map((o,k)=>`<button type="button" data-k="${k}">${esc(o[key])}</button>`).join('')}</div>
+  <div id="qfb" aria-live="polite"></div>`;
+ $('#qz').querySelectorAll('.opts button').forEach(b=>b.onclick=()=>answerQuiz(+b.dataset.k));
+ const f=$('#qz').querySelector('.opts button');if(f) f.focus({preventScroll:true});
+}
+function answerQuiz(k){
+ const R=QZ.run,q=R.qs[R.i],d=q.d,pick=q.opts[k],ok=pick===d,key=q.rev?'w':'s';
+ if(ok) R.score++;else R.wrong.push(d);
+ $('#qz').querySelectorAll('.opts button').forEach((b,j)=>{b.disabled=true;const o=q.opts[j];if(o===d) b.classList.add('ok');else if(j===k) b.classList.add('no');if(o===d) b.setAttribute('aria-label',b.textContent+' (정답)');});
+ const other=ok?'':(q.rev?`<p class="small">고른 ‘${esc(pick.w)}’${josa(pick.w,'는')} ‘${esc(pick.s)}’라는 뜻이에요(${esc(GI[pick.g].name)}).</p>`:`<p class="small">고른 ‘${esc(pick.s)}’${josa(pick.s,'는')} ‘${esc(pick.w)}’의 뜻이에요(${esc(GI[pick.g].name)}).</p>`);
+ $('#qfb').innerHTML=`<div class="qexp"><p class="vd">${ok?'맞았어요!':'아쉬워요.'} ${esc(d.w)} = ${esc(d.s)}</p><p>${esc(d.m)}</p>${d.ex?`<p class="small">예문 · “${esc(d.ex)}”</p>`:''}${other}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}</div>
+  <button type="button" class="go" id="qnext">${R.i+1<R.qs.length?'다음 문제':'결과 보기'}</button>`;
+ $('#qnext').onclick=()=>{R.i++;if(R.i<R.qs.length) renderQuizQ();else renderQuizEnd()};
+ $('#qnext').focus({preventScroll:true});
+}
+function renderQuizEnd(){
+ const R=QZ.run,n=R.qs.length,best=LS.get('sbt.quizbest',{}),bk=QZ.g||'all',nb=best[bk]===undefined||R.score>best[bk];
+ if(nb){best[bk]=R.score;LS.set('sbt.quizbest',best)}
+ const msg=R.score===n?'모두 맞혔어요. 이 말투 통역사네요!':R.score>=n*0.7?'꽤 잘 아시네요.':R.score>=n*0.4?'반쯤 통하는 사이예요.':'처음 듣는 말이 많았죠? 사전에서 더 볼 수 있어요.';
+ $('#qz').innerHTML=`<p class="small mut">${QZ.g?esc(GI[QZ.g].name):'전체'} 말투 퀴즈 결과</p><p class="big">${R.score} / ${n}</p><p>${msg}${nb?' 최고 기록이에요.':''}</p>
+  ${R.wrong.length?`<h3 style="margin-top:18px">틀린 말</h3><div class="qwrong">${R.wrong.map(d=>`<div><b>${esc(d.w)}</b> = ${esc(d.s)} <span class="small mut">${esc(GI[d.g].name)}</span></div>`).join('')}</div>`:''}
+  <div class="row" style="margin-top:16px"><button type="button" id="qagain">같은 말투로 다시</button><button type="button" id="qpick">다른 말투 고르기</button>${R.wrong.length?'<button type="button" id="qsave">틀린 말 단어장에 저장</button>':''}</div>`;
+ $('#qagain').onclick=startQuiz;$('#qpick').onclick=renderQuizStart;
+ if(R.wrong.length) $('#qsave').onclick=()=>{R.wrong.forEach(d=>{if(!isSaved(d.id)) toggleWord(d.id)});$('#qsave').textContent='저장됨';$('#qsave').disabled=true};
+}
+
 /* ---------- 공통 ---------- */
 function showMe(){const m=LS.get('sbt.me',null),el=$('#me');if(m&&GI[m]){el.hidden=false;el.textContent='내 말투 · '+GI[m].name}else el.hidden=true}
-const VIEWS=['translate','dict','test','saved'];
+const VIEWS=['translate','dict','test','quiz','saved'];
 function route(){
  let v=location.hash.slice(1);if(!VIEWS.includes(v)) v='translate';
  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});document.body.dataset.v=v;
  document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.v===v) a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(v==='dict') renderDict();if(v==='saved') renderSaved();if(v==='test'&&$('#tres').hidden) renderQ();
+ if(v==='dict') renderDict();if(v==='saved') renderSaved();if(v==='test'&&$('#tres').hidden) renderQ();if(v==='quiz'&&!QZ.run) renderQuizStart();
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 
@@ -2659,7 +3110,7 @@ const TOUR=[
  {el:'#go',t:'통역하기를 눌러요',b:()=>offClaude?'사전으로 먼저 바꿔요. 여기서는 AI를 쓸 수 없어서, 사전에 없는 말까지 다듬으려면 아래 ‘claude.ai에서 AI로 다듬기’를 누르세요.':'사전으로 먼저 바꾸고, 사전에 없는 말은 AI가 이어서 번역하고 문장을 자연스럽게 다듬어요.'},
  {el:'#out',t:'결과를 확인해요',b:()=>'아래 ‘무엇이 달라졌나’에 바뀐 말마다 뜻과 이유가 나와요. 파란 표시는 사전으로, 주황 표시는 AI가 바꾼 말이에요. 마음에 들면 복사하거나 단어장에 저장하세요.'},
  {el:'.aisw',t:'사전만 쓰기',b:()=>offClaude?'claude.ai 밖이라 처음부터 켜져 있어요. 사전으로만 바꾸고, 사전에 없는 말은 원문 그대로 둬요.':'켜면 AI를 부르지 않아요. Claude 사용량이 나가지 않는 대신, 사전에 없는 말은 원문 그대로 남아요.'},
- {el:'.tabs',t:'다른 화면도 있어요',b:()=>`‘말투 사전’에서 ${D.length.toLocaleString('ko-KR')}개 표현의 뜻과 출처를 찾아보고, ‘말투 테스트’로 내 말투를 알아보고, 저장한 통역은 ‘단어장’에서 다시 볼 수 있어요.`}
+ {el:'.tabs',t:'다른 화면도 있어요',b:()=>`‘말투 사전’에서 ${D.length.toLocaleString('ko-KR')}개 표현의 뜻과 출처를 찾아보고, ‘말투 테스트’로 내 말투를 알아보고, ‘말투 퀴즈’로 은어 실력을 겨뤄 보세요. 저장한 통역과 말은 ‘단어장’에 모여요.`}
 ];
 let tourI=-1,tourBack=null;
 function tourPlace(){
@@ -2705,6 +3156,15 @@ $('#tour').addEventListener('keydown',e=>{
  else if(e.key==='Tab'){const f=[...$('#tourCard').querySelectorAll('button')].filter(b=>!b.hidden);const a=f.indexOf(document.activeElement);e.preventDefault();f[(a+(e.shiftKey?-1:1)+f.length)%f.length].focus()}
 });
 addEventListener('resize',tourPlace);addEventListener('scroll',tourPlace,{passive:true});
+
+/* 사전 출처 표시와 깃허브 버전의 dictionary.csv 불러오기 */
+function dictSrcNote(t){$('#dsrc').textContent=t}
+dictSrcNote(`사전 ${D.length.toLocaleString('ko-KR')}개 · 페이지에 들어 있는 사전`);
+if(offClaude&&location.protocol!=='file:'&&typeof fetch==='function') fetch('dictionary.csv',{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{
+ const n=loadCSV(t);
+ if(n){dictSrcNote(`사전 ${n.toLocaleString('ko-KR')}개 · dictionary.csv에서 불러옴`);if(document.body.dataset.v==='dict') renderDict();if(typeof renderQuizStart==='function'&&document.body.dataset.v==='quiz') renderQuizStart()}
+ else dictSrcNote(`사전 ${D.length.toLocaleString('ko-KR')}개 · dictionary.csv 형식이 맞지 않아 페이지에 들어 있는 사전을 씀`);
+}).catch(()=>{});
 
 $('#min').value=MULTI0.text;renderMPick();renderMulti(MULTI0.items,'예시 결과예요. 문장을 바꾸고 ‘여러 말투로 보기’를 누르면 새로 만듭니다.');
 persist();showMe();route();
