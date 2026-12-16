@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>제안 검토함 · 사회 방언 통역기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--acc:#ff5b4a;--bg:#f4f6fc;--ink:#121318;--mut:#585f73;--line:#e1e4ee;--soft:#eef1ff;--card:#fff;--blue:#2346ff;--ok:#0f7a3d;--okbg:#e3f5ea;--no:#b3261e;--nobg:#fde7e5;--wait:#8a5a00;--waitbg:#fff3c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1016;--ink:#f0f1f5;--mut:#a6acbe;--line:#2a2f40;--soft:#171b2d;--card:#161924;--blue:#2a40d4;--ok:#7fd8a2;--okbg:#12301f;--no:#ff9a90;--nobg:#3a1714;--wait:#ffd36b;--waitbg:#3a2e0c}}
+:root[data-theme=dark]{--bg:#0e1016;--ink:#f0f1f5;--mut:#a6acbe;--line:#2a2f40;--soft:#171b2d;--card:#161924;--blue:#2a40d4;--ok:#7fd8a2;--okbg:#12301f;--no:#ff9a90;--nobg:#3a1714;--wait:#ffd36b;--waitbg:#3a2e0c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR','Apple SD Gothic Neo','Noto Sans KR',sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.mut{color:var(--mut)}.small{font-size:14px}
+.wrap{max-width:980px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:#fff;padding:22px 0 20px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;justify-content:space-between}
+.top h1{font-family:'Black Han Sans','IBM Plex Sans KR',sans-serif;font-weight:400;font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0}
+.top p{margin:6px 0 0;opacity:.9;font-size:15px}
+.top .tools{display:flex;flex-wrap:wrap;gap:8px}
+.top .tools button,.top .tools a{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.5);min-height:44px;border-radius:999px;padding:0 16px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;font-size:15px}
+.top .tools a:focus-visible,.top .tools button:focus-visible{outline-color:#fff}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>제안 검토함</h1>
+      <p>사회 방언 통역기로 들어온 제안을 고치고, 승인하면 바로 사전에 들어가요.</p>
+    </div>
+    <div class="tools" id="tools" hidden>
+      <button type="button" id="reload">새로고침</button>
+      <a id="sheet" href="#" target="_blank" rel="noopener" hidden>시트 열기 ↗</a>
+      <button type="button" id="logout">관리 키 지우기</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.login{max-width:520px;margin:28px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.login h2{margin:0 0 6px;font-size:21px}
+.login form{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.login input{flex:1 1 220px;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:18px;letter-spacing:.04em}
+.login button{background:var(--acc);color:#fff;border:0;min-height:50px}
+.err{color:var(--no);font-weight:600;margin:10px 0 0}
+</style>
+<section class="wrap" id="login" hidden>
+  <div class="login">
+    <h2>관리 키를 넣어 주세요</h2>
+    <p class="mut small">Apps Script에서 <b>showAdminKey</b>를 실행하면 실행 로그에 나와요(예: abcd-ef23-gh45). 이 기기에 기억해 두니 한 번만 넣으면 돼요.</p>
+    <form id="lform" novalidate>
+      <input id="key" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-ef23-gh45" aria-label="관리 키">
+      <button type="submit" id="lgo">열기</button>
+    </form>
+    <p class="err" id="lerr" role="alert"></p>
+  </div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border-radius:999px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips b{font-weight:700;margin-left:4px}
+.status{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.list{display:grid;gap:14px;padding:16px 0 40px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:18px;padding:28px 20px;text-align:center;color:var(--mut)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:12px}
+.hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--soft);color:var(--mut);font-weight:700}
+.tag.fix{background:var(--waitbg);color:var(--wait)}
+.st{margin-left:auto;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px}
+.st.s-대기,.st.s-승인{background:var(--waitbg);color:var(--wait)}
+.st.s-반영됨{background:var(--okbg);color:var(--ok)}
+.st.s-반려{background:var(--nobg);color:var(--no)}
+.word{font-family:'Black Han Sans','IBM Plex Sans KR',sans-serif;font-size:26px;line-height:1.1}
+.have{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.have b{display:block;margin-bottom:2px}
+.have p{margin:2px 0}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.f label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
+.f .wide{grid-column:1/-1}
+.f input,.f select,.f textarea{font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%;font-weight:400}
+.f textarea{min-height:64px;resize:vertical}
+.f .changed{border-color:var(--acc)}
+.memo{margin:0;font-size:15px;border-left:3px solid var(--line);padding-left:10px}
+.ro p{margin:2px 0}
+.act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act .yes{background:var(--ok);color:#fff;border:0}
+:root[data-theme=dark] .act .yes{color:#0e1016}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .act .yes{color:#0e1016}}
+.act .msg{font-size:14px;font-weight:600}
+.act .msg.bad{color:var(--no)}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100vw - 32px);box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:20}
+</style>
+<main class="wrap" id="main" hidden>
+  <div class="bar">
+    <div class="chips" id="chips" aria-label="상태별로 보기"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+{
+/* 통역기(index.html)와 같은 앱스 스크립트 웹 앱 주소 */
+const API='https://script.google.com/macros/s/AKfycbwpJ27ufYUPNdugs-u0W9aft1fW0UoEbxPMPp5KDMlYiF_aBOyZ6doJgsx8g5CjSPZA/exec';
+const GROUPS=['10대','2030','4050','6070','판교 IT','건설 현장','군대','게이머','방송·기자','공문서','요식업','의료계','임원·상사','신입·막내','갑(발주처)','을(협력사)'];
+const WEIGHTS=['뚜렷함','보통','흔한 말','사전에만'];
+const FILTERS=[['대기','대기'],['반영됨','사전에 들어감'],['반려','반려'],['','전체']];
+const ERR={
+ bad_key:'관리 키가 맞지 않아요.',
+ locked:'잘못된 키를 여러 번 넣어서 10분 동안 막혔어요. 잠시 뒤에 다시 해 주세요.',
+ no_sheet:'시트가 아직 없어요. Apps Script에서 setup을 먼저 실행하세요.',
+ busy:'다른 작업이 진행 중이에요. 잠시 뒤에 다시 눌러 주세요.',
+ gone:'그사이 시트가 바뀌었어요. 목록을 새로 불러올게요.',
+ done:'이미 사전에 들어간 제안이에요.',
+ bad_group:'말투를 다시 골라 주세요.',
+ bad_input:'말과 뜻은 비울 수 없어요.',
+ net:'연결이 안 됐어요. 인터넷을 확인하고 다시 눌러 주세요.',
+ old:'웹 앱이 예전 버전이에요. Apps Script에서 배포 관리 → 수정 → 버전 ‘새 버전’으로 다시 배포해 주세요.'
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+let key=store.get('sbt.adminKey'),items=[],filter='대기',loadedAt=0,busy=false;
+
+function call(body,ms){
+ const c=typeof AbortController==='function'?new AbortController():null;
+ const t=c?setTimeout(()=>c.abort(),ms||30000):0;
+ return fetch(API,Object.assign({method:'POST',body:JSON.stringify(body)},c?{signal:c.signal}:{}))
+  .then(r=>r.text()).then(t=>{try{return JSON.parse(t)}catch(e){throw {error:'net'}}},()=>{throw {error:'net'}})
+  .then(j=>{clearTimeout(t);return j},e=>{clearTimeout(t);throw e});
+}
+let tT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,3200)}
+
+function showLogin(msg){
+ $('#login').hidden=false;$('#main').hidden=true;$('#tools').hidden=true;
+ $('#lerr').textContent=msg||'';$('#key').value=key||'';
+ setTimeout(()=>$('#key').focus(),30);
+}
+$('#lform').onsubmit=e=>{
+ e.preventDefault();
+ const k=$('#key').value.trim().toLowerCase().replace(/\s+/g,'');
+ if(!k){$('#lerr').textContent='관리 키를 넣어 주세요.';return}
+ key=k;load(true);
+};
+$('#logout').onclick=()=>{key='';store.set('sbt.adminKey','');items=[];showLogin('')};
+$('#reload').onclick=()=>load();
+
+function load(fromLogin){
+ if(busy) return;busy=true;
+ const lb=$('#lgo');lb.disabled=true;lb.textContent='여는 중…';
+ if(!fromLogin) $('#status').textContent='불러오는 중이에요…';
+ call({admin:'list',key}).then(j=>{
+  if(!j.ok){
+   if(j.error==='bad_key'||j.error==='locked'){store.set('sbt.adminKey','');showLogin(ERR[j.error]);return}
+   throw j.error==='bad_input'?{error:'old'}:j;
+  }
+  store.set('sbt.adminKey',key);
+  items=j.items||[];loadedAt=Date.now();
+  if(j.sheetUrl){$('#sheet').href=j.sheetUrl;$('#sheet').hidden=false}
+  $('#login').hidden=true;$('#main').hidden=false;$('#tools').hidden=false;
+  render();
+ }).catch(e=>{
+  const m=ERR[e&&e.error]||ERR.net;
+  if($('#main').hidden) showLogin(m);else $('#status').textContent=m;
+ }).then(()=>{busy=false;lb.disabled=false;lb.textContent='열기'});
+}
+
+const count=s=>items.filter(x=>s===''||x.state===s||(s==='대기'&&x.state==='승인')).length;
+function render(){
+ $('#chips').innerHTML=FILTERS.map(([s,l])=>`<button type="button" data-s="${s}" aria-pressed="${filter===s}">${l}<b>${count(s)}</b></button>`).join('');
+ const wait=count('대기');
+ document.title=(wait?`(${wait}) `:'')+'제안 검토함 · 사회 방언 통역기';
+ const t=new Date(loadedAt);
+ $('#status').textContent=`${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}에 불러옴 · 최근 제안 ${items.length}개`;
+ const list=items.filter(x=>filter===''||x.state===filter||(filter==='대기'&&x.state==='승인'));
+ $('#list').innerHTML=list.length?list.map(card).join(''):`<div class="empty">${filter==='대기'?'검토할 제안이 없어요. 새 제안이 오면 여기에 떠요.':'여기에 해당하는 제안이 없어요.'}</div>`;
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b) return;filter=b.dataset.s;render();window.scrollTo(0,0)});
+
+function opts(list,cur,extra){return (extra||'')+list.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+function card(x){
+ const open=x.state==='대기'||x.state==='승인';
+ const ex=x.existing;
+ const head=`<div class="hd"><span class="tag${x.kind==='고침'?' fix':''}">${esc(x.kind||'새 말')}</span><span class="tag">${esc(x.group)}</span><span class="small mut">${esc(x.time)}${x.nick?' · '+esc(x.nick):''}</span><span class="st s-${esc(x.state)}">${esc(x.state==='반영됨'?'사전에 들어감':x.state)}</span></div>`;
+ const have=ex?`<div class="have"><b>${open?'사전에 이미 있는 말이에요. 승인하면 이 줄을 고쳐요':'사전에 있는 지금 내용'}</b><p>뜻 · ${esc(ex.meaning)||'<span class="mut">없음</span>'}</p><p>바꿔 쓸 말 · ${esc(ex.alt)||'<span class="mut">없음</span>'}</p>${ex.example?`<p>예문 · ${esc(ex.example)}</p>`:''}<p class="mut">자동 감지 · ${esc(ex.weight)}${ex.check?' · '+esc(ex.check):''}</p></div>`:'';
+ const memo=x.memo?`<p class="memo"><span class="mut">제안자 메모 · </span>${esc(x.memo)}</p>`:'';
+ if(!open) return `<article class="it" data-row="${x.row}">${head}<div class="word">${esc(x.word)}</div><div class="ro"><p>${esc(x.meaning)}</p>${x.alt?`<p class="mut">바꿔 쓸 말 · ${esc(x.alt)}</p>`:''}${x.example?`<p class="mut">예문 · ${esc(x.example)}</p>`:''}</div>${memo}${have}${x.state==='반려'?`<div class="act"><button type="button" data-do="대기">대기로 되돌리기</button><span class="msg"></span></div>`:''}</article>`;
+ return `<article class="it" data-row="${x.row}">${head}<div class="word">${esc(x.word)}</div>${memo}${have}
+<div class="f">
+<label>말투<select data-f="group">${opts(GROUPS,x.group)}</select></label>
+<label>말<input data-f="word" maxlength="40" value="${esc(x.word)}"></label>
+<label class="wide">뜻<textarea data-f="meaning" maxlength="300">${esc(x.meaning)}</textarea></label>
+<label>바꿔 쓸 말<input data-f="alt" maxlength="80" value="${esc(x.alt)}" placeholder="통역할 때 넣을 짧은 말"></label>
+<label>예문<input data-f="example" maxlength="200" value="${esc(x.example)}"></label>
+<label>자동 감지<select data-weight>${ex?opts(WEIGHTS,'','<option value="" selected>그대로 두기</option>'):opts(WEIGHTS,'보통')}</select></label>
+</div>
+<p class="small mut" style="margin:0">밥, 체크처럼 일상에서도 흔한 말이면 자동 감지를 ‘흔한 말’로 해 주세요.</p>
+<div class="act"><button type="button" class="yes" data-do="승인">승인하고 사전에 넣기</button><button type="button" data-do="반려">반려</button><span class="msg" role="status"></span></div></article>`;
+}
+/* 고친 칸 표시 */
+$('#list').addEventListener('input',e=>{
+ const f=e.target.dataset&&e.target.dataset.f;if(!f) return;
+ const art=e.target.closest('.it'),x=items.find(i=>String(i.row)===art.dataset.row);
+ if(x) e.target.classList.toggle('changed',e.target.value.trim()!==String(x[f]||''));
+});
+$('#list').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-do]');if(!b) return;
+ const art=b.closest('.it'),x=items.find(i=>String(i.row)===art.dataset.row);if(!x) return;
+ const state=b.dataset.do,msg=art.querySelector('.msg'),edits={};
+ art.querySelectorAll('[data-f]').forEach(el=>{const v=el.value.trim();if(v!==String(x[el.dataset.f]||'')) edits[el.dataset.f]=v});
+ const w=art.querySelector('[data-weight]');
+ if(state==='승인'&&(edits.word===''||edits.meaning===''||!x.word&&!edits.word)){msg.className='msg bad';msg.textContent=ERR.bad_input;return}
+ const btns=art.querySelectorAll('button');btns.forEach(z=>z.disabled=true);
+ msg.className='msg';msg.textContent=state==='승인'?'사전에 넣는 중…':'바꾸는 중…';
+ call({admin:'decide',key,row:x.row,stamp:x.stamp,state,edits,weight:w?w.value:''}).then(j=>{
+  if(!j.ok) throw j;
+  Object.keys(edits).forEach(k=>x[k]=edits[k]);
+  x.state=j.state||state;
+  const word=x.word;
+  render();
+  toast(state==='승인'?`‘${word}’을(를) 사전에 ${j.fixed?'고쳐 넣었어요':'넣었어요'}. 통역기에 곧 보여요.`:state==='반려'?`‘${word}’ 제안을 반려했어요.`:`‘${word}’ 제안을 대기로 되돌렸어요.`);
+ }).catch(err=>{
+  const code=err&&err.error;
+  if(code==='bad_key'||code==='locked'){store.set('sbt.adminKey','');showLogin(ERR[code]);return}
+  btns.forEach(z=>z.disabled=false);
+  msg.className='msg bad';msg.textContent=(code==='apply'&&err.msg)||ERR[code]||ERR.net;
+  if(code==='gone'||code==='done') setTimeout(()=>load(),1200);
+ });
+});
+/* 다른 앱에 갔다 돌아오면 1분이 지났을 때 새로 불러옴 */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!$('#main').hidden&&Date.now()-loadedAt>60000) load()});
+
+if(key){$('#main').hidden=false;$('#status').textContent='불러오는 중이에요. 처음엔 몇 초 걸릴 수 있어요.';load()}else showLogin('');
+}
+</script>
+</body>
+</html>

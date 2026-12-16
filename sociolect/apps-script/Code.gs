@@ -6,6 +6,8 @@
  *  - 통역기가 GET으로 부르면 '사전' 탭을 CSV로 돌려줍니다.
  *  - 통역기에서 보낸 제안(POST)은 '제안' 탭에 '대기'로 쌓습니다.
  *  - '제안' 탭에서 상태를 '승인'으로 바꾸면 그 제안이 바로 '사전' 탭에 들어갑니다.
+ *  - 검토 페이지(sociolect/admin.html)에서 관리 키로 들어가 제안을 고치고 승인·반려할 수 있습니다.
+ *    관리 키는 setup이나 showAdminKey를 실행하면 실행 로그에 나옵니다.
  *
  * 처음 한 번: 위 함수 목록에서 setup 을 골라 실행하고 권한을 허용하세요.
  *            실행 로그에 나오는 시트 주소로 들어가면 사전과 제안을 볼 수 있어요.
@@ -99,8 +101,28 @@ function setup() {
 
   clearCache();
   onOpen();
-  say(notes.concat('제안 탭과 설명 탭을 준비했어요.', '시트 주소: ' + ss.getUrl(), '이제 배포 → 새 배포 → 웹 앱으로 배포하세요.').join('\n'));
+  say(notes.concat('제안 탭과 설명 탭을 준비했어요.', '시트 주소: ' + ss.getUrl(), '검토 페이지 관리 키: ' + adminKey(), '이제 배포 → 새 배포 → 웹 앱으로 배포하세요. 이미 배포했다면 배포 관리 → 수정 → 버전 \'새 버전\'으로 다시 배포하세요.').join('\n'));
 }
+
+/* ---------- 검토 페이지 관리 키 ----------
+   검토 페이지는 이 키가 있어야 제안을 보고 승인할 수 있어요. 키는 스크립트 속성에만 저장됨 */
+function adminKey() {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('ADMIN_KEY');
+  if (!key) {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const bytes = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    let s = '';
+    for (let i = 0; i < 12; i++) s += abc[parseInt(bytes.substr(i * 2, 2), 16) % abc.length];
+    key = s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8, 12);
+    props.setProperty('ADMIN_KEY', key);
+  }
+  return key;
+}
+/* 실행 로그에 관리 키 보여 주기 */
+function showAdminKey() { say('검토 페이지 관리 키: ' + adminKey()); }
+/* 키가 새어 나갔을 때: 새 키로 바꾸기(예전 키는 더 못 씀) */
+function newAdminKey() { PropertiesService.getScriptProperties().deleteProperty('ADMIN_KEY'); showAdminKey(); }
 
 /* ---------- 메뉴 ---------- */
 /* 시트를 열 때 메뉴를 붙임. 편집기에서 직접 실행하면 시트 화면이 없어서 메뉴를 붙일 수 없으니 그냥 넘어감 */
@@ -168,6 +190,7 @@ function writeHelp(sh) {
     ['이 시트가 통역기의 사전이에요', '깃허브 버전 통역기는 열 때마다 이 시트의 \'사전\' 탭을 읽어요. 고친 내용은 바로(늦어도 10분 안에) 보여요. 열 이름과 순서는 바꾸지 마세요.'],
     ['제안이 들어오면', '\'제안\' 탭에 상태 \'대기\'로 쌓여요. 읽어 보고 상태를 \'승인\' 또는 \'반려\'로 바꾸세요.'],
     ['사전에 넣기', '상태를 \'승인\'으로 바꾸면 그 줄이 바로 사전에 들어가고 상태가 \'반영됨\'으로 바뀌어요. 칸을 다듬을 거면 승인하기 전에 고치세요. 시트 메뉴가 보이면 \'사회 방언 사전 → 승인한 제안 사전에 넣기\'로도 할 수 있어요.'],
+    ['검토 페이지', '태블릿·휴대폰에서는 https://gim305429.github.io/-/sociolect/admin.html 에서 관리 키를 넣고 제안을 고치고 승인·반려할 수 있어요. 관리 키는 Apps Script에서 showAdminKey를 실행하면 실행 로그에 나와요.'],
     ['이미 있는 말이면', '같은 말투에 같은 말이 사전에 있으면 새 줄을 만들지 않고 그 줄을 고쳐요. 제안에서 비어 있는 칸은 건드리지 않고, 출처에 제안자를 덧붙여요.'],
     ['새로 들어가는 말', '확인 상태는 \'사용자 제안\', 자동 감지는 \'보통\'으로 들어가요. 밥, 체크처럼 일상에서도 흔한 말이면 자동 감지를 \'흔한 말\'로 바꿔 주세요. 그래야 엉뚱한 문장을 그 말투로 착각하지 않아요.'],
     ['메모 칸', '제안자가 적은 고칠 점이나 출처예요. 사전에는 들어가지 않으니 필요하면 직접 옮겨 적으세요.'],
@@ -196,7 +219,8 @@ function writeHelp(sh) {
   sh.clear();
   sh.getRange(1, 1, lines.length, 2).setValues(lines).setWrap(true).setVerticalAlignment('top');
   sh.getRange(1, 1).setFontSize(16).setFontWeight('bold');
-  sh.getRange(12, 1, 1, 2).setFontWeight('bold').setBackground('#e8eefc');
+  const head = lines.findIndex(l => l[0] === '사전 열') + 1;
+  if (head > 0) sh.getRange(head, 1, 1, 2).setFontWeight('bold').setBackground('#e8eefc');
   sh.setColumnWidth(1, 170); sh.setColumnWidth(2, 640);
 }
 
@@ -253,6 +277,7 @@ function doPost(e) {
   let d;
   try { d = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return json({ ok: false, error: 'bad_input' }); }
   if (!d || typeof d !== 'object') return json({ ok: false, error: 'bad_input' });
+  if (d.admin) return json(admin(d));
   if (d.hp) return json({ ok: true }); // 사람 눈에 안 보이는 칸을 채운 건 자동 프로그램
 
   const s = k => clean(d[k]);
@@ -293,69 +318,170 @@ function doPost(e) {
 }
 
 /* ---------- 승인한 제안을 사전에 넣기 ---------- */
+/* 시트 메뉴와 시트에서 '승인'을 골랐을 때 */
 function applyApproved() {
-  const ss = book();
-  if (!ss) { say('시트가 아직 없어요. 먼저 setup을 실행하세요.'); return; }
-  const sug = sugSheet();
-  const dict = ss.getSheetByName(DICT);
-  if (!dict) { say('\'사전\' 탭이 없어요. 먼저 setup을 실행하세요.'); return; }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
-  let added = 0, fixed = 0, skipped = 0;
-  try {
-    const sv = sug.getDataRange().getValues();
-    const H = sv[0].map(x => String(x).trim());
-    const c = name => H.indexOf(name);
-    const dv = dict.getDataRange().getValues();
-    const DH = dv[0].map(x => String(x).trim());
-    const dc = name => DH.indexOf(name);
-    if (COLS.some(x => dc(x) < 0)) { say('\'사전\' 탭의 열 이름이 바뀌었어요. 첫 줄을 원래대로 돌려 주세요.'); return; }
-    const tz = Session.getScriptTimeZone();
-    const idx = {};
-    for (let i = 1; i < dv.length; i++) idx[String(dv[i][dc('말투')]).trim() + '|' + String(dv[i][dc('말')]).trim()] = i;
+  let r;
+  try { r = applyCore({}); } finally { lock.releaseLock(); }
+  if (r.error) { say(r.error); return; }
+  say(`새로 넣은 말 ${r.added}개, 고친 말 ${r.fixed}개를 사전에 반영했어요.` + (r.skipped ? ` 말투나 말이 비어 있어 건너뛴 제안 ${r.skipped}개는 '승인'으로 남겨 두었어요.` : ''));
+}
 
-    for (let i = 1; i < sv.length; i++) {
-      const r = sv[i];
-      if (String(r[c('상태')]).trim() !== '승인') continue;
-      const get = name => String(r[c(name)] == null ? '' : r[c(name)]).trim();
-      const g = get('말투'), w = get('말');
-      if (GROUPS.indexOf(g) < 0 || !w) { skipped++; continue; }
-      const when = Utilities.formatDate(r[c('시각')] instanceof Date ? r[c('시각')] : new Date(), tz, 'yyyy-MM-dd');
-      const tag = `사용자 제안(${get('별명') || '익명'}, ${when})`;
-      const at = idx[g + '|' + w];
-      if (at) {
-        const row = dv[at].slice();
-        if (get('바꿔 쓸 말')) row[dc('바꿔 쓸 말')] = get('바꿔 쓸 말');
-        if (get('뜻')) row[dc('뜻')] = get('뜻');
-        if (get('예문')) row[dc('예문')] = get('예문');
-        const ref = String(row[dc('출처')] || '').trim();
-        row[dc('출처')] = (ref ? ref + '; ' : '') + (get('종류') === '고침' ? '고침 ' : '') + tag;
-        dict.getRange(at + 1, 1, 1, row.length).setValues([row.map(toCell)]);
-        dv[at] = row;
-        fixed++;
-      } else {
-        const row = DH.map(() => '');
-        row[dc('말투')] = g;
-        row[dc('말')] = w;
-        row[dc('바꿔 쓸 말')] = get('바꿔 쓸 말');
-        row[dc('뜻')] = get('뜻');
-        row[dc('확인 상태')] = '사용자 제안';
-        row[dc('출처')] = tag;
-        row[dc('유형')] = '어휘';
-        row[dc('예문')] = get('예문');
-        row[dc('자동 감지')] = '보통';
-        dict.appendRow(row.map(toCell));
-        dv.push(row);
-        idx[g + '|' + w] = dv.length - 1;
-        added++;
-      }
-      sug.getRange(i + 1, c('상태') + 1).setValue('반영됨');
+/* '승인' 상태인 제안을 사전에 넣고 '반영됨'으로 바꿈. opts.row: 이 줄만(시트 줄 번호), opts.weight: 새 말의 자동 감지 값
+   잠금은 부르는 쪽에서 잡음 */
+function applyCore(opts) {
+  opts = opts || {};
+  const ss = book();
+  if (!ss) return { error: '시트가 아직 없어요. 먼저 setup을 실행하세요.' };
+  const sug = sugSheet();
+  const dict = ss.getSheetByName(DICT);
+  if (!dict) return { error: '\'사전\' 탭이 없어요. 먼저 setup을 실행하세요.' };
+  let added = 0, fixed = 0, skipped = 0;
+  const sv = sug.getDataRange().getValues();
+  const H = sv[0].map(x => String(x).trim());
+  const c = name => H.indexOf(name);
+  const dv = dict.getDataRange().getValues();
+  const DH = dv[0].map(x => String(x).trim());
+  const dc = name => DH.indexOf(name);
+  if (COLS.some(x => dc(x) < 0)) return { error: '\'사전\' 탭의 열 이름이 바뀌었어요. 첫 줄을 원래대로 돌려 주세요.' };
+  const tz = Session.getScriptTimeZone();
+  const idx = {};
+  for (let i = 1; i < dv.length; i++) idx[String(dv[i][dc('말투')]).trim() + '|' + String(dv[i][dc('말')]).trim()] = i;
+
+  for (let i = 1; i < sv.length; i++) {
+    if (opts.row && i + 1 !== opts.row) continue;
+    const r = sv[i];
+    if (String(r[c('상태')]).trim() !== '승인') continue;
+    const get = name => String(r[c(name)] == null ? '' : r[c(name)]).trim();
+    const g = get('말투'), w = get('말');
+    if (GROUPS.indexOf(g) < 0 || !w) { skipped++; continue; }
+    const when = Utilities.formatDate(r[c('시각')] instanceof Date ? r[c('시각')] : new Date(), tz, 'yyyy-MM-dd');
+    const tag = `사용자 제안(${get('별명') || '익명'}, ${when})`;
+    const at = idx[g + '|' + w];
+    if (at) {
+      const row = dv[at].slice();
+      if (get('바꿔 쓸 말')) row[dc('바꿔 쓸 말')] = get('바꿔 쓸 말');
+      if (get('뜻')) row[dc('뜻')] = get('뜻');
+      if (get('예문')) row[dc('예문')] = get('예문');
+      if (opts.weight && WEIGHTS.indexOf(opts.weight) >= 0) row[dc('자동 감지')] = opts.weight;
+      const ref = String(row[dc('출처')] || '').trim();
+      row[dc('출처')] = (ref ? ref + '; ' : '') + (get('종류') === '고침' ? '고침 ' : '') + tag;
+      dict.getRange(at + 1, 1, 1, row.length).setValues([row.map(toCell)]);
+      dv[at] = row;
+      fixed++;
+    } else {
+      const row = DH.map(() => '');
+      row[dc('말투')] = g;
+      row[dc('말')] = w;
+      row[dc('바꿔 쓸 말')] = get('바꿔 쓸 말');
+      row[dc('뜻')] = get('뜻');
+      row[dc('확인 상태')] = '사용자 제안';
+      row[dc('출처')] = tag;
+      row[dc('유형')] = '어휘';
+      row[dc('예문')] = get('예문');
+      row[dc('자동 감지')] = opts.weight && WEIGHTS.indexOf(opts.weight) >= 0 ? opts.weight : '보통';
+      dict.appendRow(row.map(toCell));
+      dv.push(row);
+      idx[g + '|' + w] = dv.length - 1;
+      added++;
     }
-  } finally {
-    lock.releaseLock();
+    sug.getRange(i + 1, c('상태') + 1).setValue('반영됨');
   }
   clearCache();
-  say(`새로 넣은 말 ${added}개, 고친 말 ${fixed}개를 사전에 반영했어요.` + (skipped ? ` 말투나 말이 비어 있어 건너뛴 제안 ${skipped}개는 '승인'으로 남겨 두었어요.` : ''));
+  return { added: added, fixed: fixed, skipped: skipped };
+}
+
+/* ---------- 검토 페이지(admin.html)에서 오는 요청 ----------
+   { admin:'list', key }                       제안 목록과 사전에 이미 있는 같은 말
+   { admin:'decide', key, row, stamp, state, edits:{group,word,meaning,alt,example}, weight }
+        state: '승인'(바로 사전에 넣음) · '반려' · '대기'(되돌리기) */
+function admin(d) {
+  const cache = CacheService.getScriptCache();
+  const fails = +(cache.get('adminFail') || 0);
+  if (fails >= 10) return { ok: false, error: 'locked' };
+  if (String(d.key || '') !== adminKey()) {
+    cache.put('adminFail', String(fails + 1), 600);
+    return { ok: false, error: 'bad_key' };
+  }
+  const ss = book();
+  if (!ss) return { ok: false, error: 'no_sheet' };
+  if (d.admin === 'list') return adminList(ss);
+  if (d.admin === 'decide') {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+    try { return adminDecide(ss, d); } finally { lock.releaseLock(); }
+  }
+  return { ok: false, error: 'bad_input' };
+}
+
+function stampOf(v) { return v instanceof Date ? v.toISOString() : String(v); }
+
+function adminList(ss) {
+  const sug = sugSheet();
+  const sv = sug.getDataRange().getValues();
+  const H = sv[0].map(x => String(x).trim());
+  const c = name => H.indexOf(name);
+  const dict = ss.getSheetByName(DICT);
+  const dv = dict ? dict.getDataRange().getDisplayValues() : [COLS];
+  const DH = dv[0].map(x => String(x).trim());
+  const dc = name => DH.indexOf(name);
+  const idx = {};
+  for (let i = 1; i < dv.length; i++) idx[String(dv[i][dc('말투')]).trim() + '|' + String(dv[i][dc('말')]).trim()] = dv[i];
+  const items = [];
+  const from = Math.max(1, sv.length - 500);
+  for (let i = from; i < sv.length; i++) {
+    const r = sv[i];
+    const get = name => c(name) < 0 || r[c(name)] == null ? '' : String(r[c(name)]).trim();
+    if (!get('말')) continue;
+    const ex = idx[get('말투') + '|' + get('말')];
+    items.push({
+      row: i + 1, stamp: stampOf(r[c('시각')]),
+      time: r[c('시각')] instanceof Date ? Utilities.formatDate(r[c('시각')], Session.getScriptTimeZone(), 'M월 d일 HH:mm') : get('시각'),
+      kind: get('종류'), group: get('말투'), word: get('말'), alt: get('바꿔 쓸 말'), meaning: get('뜻'),
+      example: get('예문'), memo: get('메모'), nick: get('별명'), state: get('상태') || '대기',
+      existing: ex ? { alt: ex[dc('바꿔 쓸 말')], meaning: ex[dc('뜻')], example: ex[dc('예문')], weight: ex[dc('자동 감지')], check: ex[dc('확인 상태')] } : null
+    });
+  }
+  items.reverse();
+  return { ok: true, items: items, sheetUrl: ss.getUrl(), groups: GROUPS, weights: WEIGHTS };
+}
+
+function adminDecide(ss, d) {
+  const sug = sugSheet();
+  const row = Math.floor(+d.row);
+  if (!(row >= 2 && row <= sug.getLastRow())) return { ok: false, error: 'gone' };
+  const H = sug.getRange(1, 1, 1, sug.getLastColumn()).getValues()[0].map(x => String(x).trim());
+  const c = name => H.indexOf(name);
+  const cur = sug.getRange(row, 1, 1, H.length).getValues()[0];
+  // 그사이 줄이 지워지거나 밀렸으면 다른 제안을 건드리지 않게 막음
+  if (stampOf(cur[c('시각')]) !== String(d.stamp)) return { ok: false, error: 'gone' };
+  const state = String(d.state || '');
+  if (['승인', '반려', '대기'].indexOf(state) < 0) return { ok: false, error: 'bad_input' };
+  if (String(cur[c('상태')]).trim() === '반영됨') return { ok: false, error: 'done' };
+
+  // 검토하면서 고친 칸을 제안 줄에 먼저 적어 둠(기록이 최종 내용과 같도록)
+  const e = d.edits || {};
+  const put = (name, key, max) => {
+    if (e[key] === undefined) return null;
+    const v = clean(e[key]).slice(0, max);
+    sug.getRange(row, c(name) + 1).setValue(toCell(v));
+    return v;
+  };
+  if (e.group !== undefined && GROUPS.indexOf(clean(e.group)) < 0) return { ok: false, error: 'bad_group' };
+  put('말투', 'group', 40);
+  const w = put('말', 'word', LIMIT.word);
+  const m = put('뜻', 'meaning', LIMIT.meaning);
+  put('바꿔 쓸 말', 'alt', LIMIT.alt);
+  put('예문', 'example', LIMIT.example);
+  if (state === '승인' && (w === '' || m === '')) return { ok: false, error: 'bad_input' };
+
+  sug.getRange(row, c('상태') + 1).setValue(state);
+  if (state !== '승인') return { ok: true, state: state };
+  const r = applyCore({ row: row, weight: String(d.weight || '') });
+  if (r.error) return { ok: false, error: 'apply', msg: r.error };
+  if (r.skipped) return { ok: false, error: 'bad_input' };
+  return { ok: true, state: '반영됨', added: r.added, fixed: r.fixed };
 }
 
 /* ---------- 도움 함수 ---------- */
