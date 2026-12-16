@@ -9,7 +9,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1016);--ink:light-dark(#121318,#f0f1f5);--mut:light-dark(#585f73,#a6acbe);--line:light-dark(#e1e4ee,#2a2f40);--soft:light-dark(#eef1ff,#171b2d);--card:light-dark(#fff,#161924);--blue:light-dark(#2346ff,#2a40d4);--acc:#ff5b4a;--hl:light-dark(#ffe1dc,#4d2723);--gen:#ff5b4a;--grp:light-dark(#2346ff,#7086ff);--rank:light-dark(#121318,#e9eaf0)}
+/* 밝은·어두운 색: light-dark()를 못 쓰는 예전 브라우저(iOS 17.4 이하 등)에서도 되도록 변수로 나눠 둠 */
+:root{color-scheme:light dark;--acc:#ff5b4a;--gen:#ff5b4a;--bg:#fff;--ink:#121318;--mut:#585f73;--line:#e1e4ee;--soft:#eef1ff;--card:#fff;--blue:#2346ff;--hl:#ffe1dc;--grp:#2346ff;--rank:#121318;--hlb:#e2e7ff;--okbg:#e8f7ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1016;--ink:#f0f1f5;--mut:#a6acbe;--line:#2a2f40;--soft:#171b2d;--card:#161924;--blue:#2a40d4;--hl:#4d2723;--grp:#7086ff;--rank:#e9eaf0;--hlb:#1f2a66;--okbg:#12301f}}
+:root[data-theme=dark]{--bg:#0e1016;--ink:#f0f1f5;--mut:#a6acbe;--line:#2a2f40;--soft:#171b2d;--card:#161924;--blue:#2a40d4;--hl:#4d2723;--grp:#7086ff;--rank:#e9eaf0;--hlb:#1f2a66;--okbg:#12301f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -45,7 +48,7 @@ claude-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;--claude-co
 body[data-v=translate] .top{padding-bottom:112px}
 .tourbtn{display:flex;align-items:center;margin-top:12px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:999px;font-weight:600;font-size:15px}
 .tourbtn:hover{background:rgba(255,255,255,.14)}
-.tour{position:fixed;inset:0;z-index:1000}
+.tour{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000}
 .tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(8,10,20,.62);outline:3px solid #fff;pointer-events:none;transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
 .tour-card{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--card);color:var(--ink);border-radius:16px;padding:16px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .tour-card h3{margin:2px 0 6px;font-size:19px}
@@ -96,7 +99,7 @@ select{min-height:50px;border-radius:12px;border:1px solid var(--line);backgroun
 textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:18px;line-height:1.6;background:var(--bg);resize:vertical}
 .outtext{min-height:160px;border-radius:14px;padding:14px 16px;font-size:18px;line-height:1.7;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
 mark{background:var(--hl);color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 var(--acc)}
-mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--grp)}
+mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
 .inrow{display:flex;justify-content:flex-end;margin-top:6px}
 .inrow button{font-size:14px;font-weight:600}
 .ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
@@ -250,7 +253,7 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
 </section>
 
 <style>
-.qz .opts button.ok{border-color:#1f9d55;box-shadow:inset 0 0 0 2px #1f9d55;background:light-dark(#e8f7ee,#12301f)}
+.qz .opts button.ok{border-color:#1f9d55;box-shadow:inset 0 0 0 2px #1f9d55;background:var(--okbg)}
 .qz .opts button.no{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:var(--hl)}
 .qz .opts button:disabled{cursor:default;opacity:1;color:inherit}
 .qmeta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
@@ -306,7 +309,7 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
 <script>
 {
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- 말투 목록 ---------- */
@@ -2651,7 +2654,7 @@ function parseCSV(t){
 }
 function toCSV(list){
  const q=v=>/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
- return '\ufeff'+[CSV_COLS].concat(list.map(toRow)).map(r=>r.map(x=>q(String(x??''))).join(',')).join('\n')+'\n';
+ return '\ufeff'+[CSV_COLS].concat(list.map(toRow)).map(r=>r.map(x=>q(String(x==null?'':x))).join(',')).join('\n')+'\n';
 }
 /* 읽은 CSV로 사전 바꾸기. 열이 맞지 않거나 항목이 너무 적으면 그대로 둠 */
 function loadCSV(text){
