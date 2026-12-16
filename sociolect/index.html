@@ -172,6 +172,7 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
 <style>
 .dfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .dfil input{flex:1 1 260px;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.dmore{display:block;margin:18px auto 0;min-height:48px;padding:0 22px;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
 .dc{border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:grid;gap:6px;align-content:start;background:var(--card)}
 .dt{display:flex;justify-content:space-between;gap:10px;align-items:start}
@@ -195,6 +196,7 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
     <p class="small mut" id="dn"></p>
     <p class="small mut" id="dsrc"></p>
     <div class="grid" id="dl"></div>
+    <button type="button" id="dmore" class="dmore" hidden>더 보기</button>
     <p class="small mut" style="margin-top:20px">특정 집단을 깎아내리는 비하·혐오 표현은 싣지 않았습니다. 통역 중에 그런 표현이 나오면 뜻을 풀지 않고 주의 안내를 보여 줍니다.</p>
   </div>
 </section>
@@ -2779,14 +2781,31 @@ function renderDict(){
  const q=dq.trim();
  const list=D.filter(d=>(!dg||d.g===dg)&&(!dsub||d.c===dsub)&&(!q||[d.w,d.s,d.m,d.o,d.ex,d.c,d.u,d.pl,d.pur,d.rev].concat((d.pairs||[]).map(p=>p[0])).some(x=>x&&x.includes(q)))).sort((a,b)=>(a.g==='pangyo'&&!a.src?1:0)-(b.g==='pangyo'&&!b.src?1:0));
  $('#dn').textContent=`${list.length}개`;
- $('#dl').innerHTML=list.map(d=>{
+ dList=list;dShown=0;$('#dl').innerHTML=list.length?'':'<p class="mut">찾는 말이 없어요.</p>';
+ moreDict();
+}
+/* 사전 카드: 한꺼번에 1,600개를 그리면 태블릿·휴대폰이 버벅여서 60개씩 그리고 ‘더 보기’로 이어 붙임 */
+const DPAGE=60;let dList=[],dShown=0;
+function dcard(d){
   const alts=d.pairs?d.pairs.map(p=>p[0]).filter(k=>k!==d.w):[];
   return `<article class="dc"><div class="dt"><span class="term">${esc(d.w)}</span><button type="button" class="sv" data-id="${esc(d.id)}" aria-pressed="${isSaved(d.id)}">${isSaved(d.id)?'저장됨':'저장'}</button></div><div class="meta">${gchip(d.g)}<span class="tag">${esc(d.t)}</span>${d.c&&d.c!==d.st?`<span class="tag">${esc(d.c)}</span>`:''}${d.st?`<span class="tag${/^공식|자료/.test(d.st)?' ok':''}">${esc(d.st)}</span>`:''}</div><p>${esc(d.m)}</p>${d.s?`<p class="alt">바꿔 쓸 말 <b>${esc(d.s)}</b></p>`:'<p class="small mut">바꿔 쓸 말 없음 · 통역할 때 그대로 둬요</p>'}${alts.length?`<p class="small mut">함께 찾는 표기 · ${esc(alts.join(', '))}</p>`:''}${d.pur||d.pl?`<p class="small">순화어·쉬운 말 · ${esc(d.pur||d.pl)}</p>`:''}${d.rev?`<p class="small mut">표준어에서 바꿀 때 · ${esc(d.rev.replace(/~/g,''))}</p>`:''}${d.u?`<p class="small mut">쓰임 · ${esc(d.u)}</p>`:''}${d.wt===0?'<p class="small mut">흔한 말 · 이 말투의 다른 표현이 함께 있을 때만 바꿔요</p>':d.wt<0?'<p class="small mut">사전에만 실은 말 · 통역할 때는 찾지 않아요</p>':''}${d.o?`<p class="small mut">${d.g==='site'?'원어':d.src==='pdf'?'원래 말':'유래'} · ${esc(d.o)}</p>`:''}${d.warn?`<p class="small" style="color:var(--acc)">${esc(d.warn)}</p>`:''}${d.ex?`<p class="exq">“${esc(d.ex)}”</p>`:''}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}<button type="button" class="fix" data-fix="${esc(d.id)}">고치자고 제안하기</button></article>`;
- }).join('')||'<p class="mut">찾는 말이 없어요.</p>';
- $('#dl').querySelectorAll('.fix').forEach(b=>b.onclick=()=>{const d=DI[b.dataset.fix];if(d) sugOpen({kind:'고침',g:d.g,w:d.w,s:d.s,m:d.m,ex:d.ex})});
- $('#dl').querySelectorAll('.sv').forEach(b=>b.onclick=()=>{toggleWord(b.dataset.id);const on=isSaved(b.dataset.id);b.setAttribute('aria-pressed',on);b.textContent=on?'저장됨':'저장'});
+ }
+function moreDict(){
+ const next=dList.slice(dShown,dShown+DPAGE);dShown+=next.length;
+ if(next.length) $('#dl').insertAdjacentHTML('beforeend',next.map(dcard).join(''));
+ const left=dList.length-dShown,b=$('#dmore');
+ b.hidden=left<=0;b.textContent=`더 보기 (${left.toLocaleString('ko-KR')}개 남음)`;
 }
-$('#dq').addEventListener('input',e=>{dq=e.target.value;renderDict()});
+$('#dmore').onclick=moreDict;
+/* 카드 안 버튼은 목록에 한 번만 연결 */
+$('#dl').addEventListener('click',e=>{
+ const t=e.target.closest&&e.target.closest('button');if(!t) return;
+ if(t.dataset.fix){const d=DI[t.dataset.fix];if(d) sugOpen({kind:'고침',g:d.g,w:d.w,s:d.s,m:d.m,ex:d.ex});return}
+ if(t.classList.contains('sv')){toggleWord(t.dataset.id);const on=isSaved(t.dataset.id);t.setAttribute('aria-pressed',on);t.textContent=on?'저장됨':'저장'}
+});
+/* 검색은 글자를 멈추고 잠깐 뒤에 */
+let dqT=0;
+$('#dq').addEventListener('input',e=>{dq=e.target.value;clearTimeout(dqT);dqT=setTimeout(renderDict,200)});
 
 /* ---------- 말투 테스트 ---------- */
 const Q=[
