@@ -3005,7 +3005,7 @@ addEventListener('resize',tourPlace);addEventListener('scroll',tourPlace,{passiv
    SHEET_API: 구글 시트에 붙인 앱스 스크립트 웹 앱 주소(…/exec).
    GET은 시트의 ‘사전’ 탭을 CSV로 돌려주고, POST는 제안을 ‘제안’ 탭에 ‘대기’로 쌓음.
    claude.ai 안에서는 다른 주소로 보내는 요청이 막혀 있어서, 쓴 내용을 들고 깃허브 버전으로 넘어가게 함 */
-const SHEET_API='';
+const SHEET_API='https://script.google.com/macros/s/AKfycbwpJ27ufYUPNdugs-u0W9aft1fW0UoEbxPMPp5KDMlYiF_aBOyZ6doJgsx8g5CjSPZA/exec';
 const GH_URL='https://gim305429.github.io/-/sociolect/';
 const canNet=offClaude&&location.protocol!=='file:'&&typeof fetch==='function';
 function fetchT(url,opt,ms){
