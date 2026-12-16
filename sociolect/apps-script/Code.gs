@@ -1,12 +1,14 @@
 /**
  * 사회 방언 통역기 · 사전 시트와 제안 접수
  *
- * 이 스크립트는 구글 시트에 붙여서 씁니다(확장 프로그램 → Apps Script).
+ * 구글 시트에 붙여도(시트의 확장 프로그램 → Apps Script) 되고,
+ * script.google.com에서 따로 만든 프로젝트여도 됩니다. 따로 만든 경우 setup이 '사회 방언 사전' 시트를 새로 만들어요.
  *  - 통역기가 GET으로 부르면 '사전' 탭을 CSV로 돌려줍니다.
  *  - 통역기에서 보낸 제안(POST)은 '제안' 탭에 '대기'로 쌓습니다.
- *  - 시트 메뉴 '사회 방언 사전 → 승인한 제안 사전에 넣기'로 승인한 제안을 '사전' 탭에 넣습니다.
+ *  - '제안' 탭에서 상태를 '승인'으로 바꾸면 그 제안이 바로 '사전' 탭에 들어갑니다.
  *
  * 처음 한 번: 위 함수 목록에서 setup 을 골라 실행하고 권한을 허용하세요.
+ *            실행 로그에 나오는 시트 주소로 들어가면 사전과 제안을 볼 수 있어요.
  * 그다음: 배포 → 새 배포 → 유형 '웹 앱', 실행 '나', 액세스 '모든 사용자' → 나온 주소(…/exec)를 통역기에 넣습니다.
  * 스크립트를 고친 뒤에는 배포 → 배포 관리 → 수정(연필) → 버전 '새 버전'으로 다시 배포해야 반영됩니다.
  */
@@ -31,10 +33,24 @@ const PER_DEVICE = 5;
 const DAILY_MAX = 300;
 const CACHE_SEC = 600;
 
+/* 이 스크립트가 쓰는 시트: 시트에 붙어 있으면 그 시트, 따로 만든 프로젝트면 setup이 만든 시트 */
+function book() {
+  const active = SpreadsheetApp.getActive();
+  if (active) return active;
+  const id = PropertiesService.getScriptProperties().getProperty('BOOK_ID');
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (err) {} }
+  return null;
+}
+
 /* ---------- 처음 설정 ---------- */
 function setup() {
-  const ss = SpreadsheetApp.getActive();
   const notes = [];
+  let ss = book();
+  if (!ss) {
+    ss = SpreadsheetApp.create('사회 방언 사전');
+    PropertiesService.getScriptProperties().setProperty('BOOK_ID', ss.getId());
+    notes.push('시트 \'사회 방언 사전\'을 새로 만들었어요.');
+  }
 
   // 사전 탭: 비어 있으면 깃허브의 dictionary.csv를 가져와 채움(이미 있으면 건드리지 않음)
   let dict = ss.getSheetByName(DICT);
@@ -77,9 +93,13 @@ function setup() {
     if ([DICT, SUG, HELP].indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
 
+  // 시트를 고치면 바로 반영되게: '사전'을 고치면 캐시를 비우고, '제안'에서 '승인'을 고르면 사전에 넣음
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'whenEdited') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('whenEdited').forSpreadsheet(ss).onEdit().create();
+
   clearCache();
   onOpen();
-  say(notes.concat('제안 탭과 설명 탭을 준비했어요. 이제 배포 → 새 배포 → 웹 앱으로 배포하세요.').join('\n'));
+  say(notes.concat('제안 탭과 설명 탭을 준비했어요.', '시트 주소: ' + ss.getUrl(), '이제 배포 → 새 배포 → 웹 앱으로 배포하세요.').join('\n'));
 }
 
 /* ---------- 메뉴 ---------- */
@@ -97,9 +117,18 @@ function onOpen() {
   }
 }
 
-/* '사전' 탭을 손으로 고치면 통역기가 바로 새 사전을 받도록 캐시를 비움 */
-function onEdit(e) {
-  try { if (e && e.range && e.range.getSheet().getName() === DICT) clearCache(); } catch (err) {}
+/* 시트를 고칠 때(setup이 걸어 둔 트리거로 실행)
+   '사전' 탭: 통역기가 바로 새 사전을 받도록 캐시를 비움
+   '제안' 탭: 상태 칸에 '승인'을 고르면 승인한 제안을 사전에 넣음 */
+function whenEdited(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet(), name = sh.getName();
+  if (name === DICT) { clearCache(); return; }
+  if (name !== SUG) return;
+  const col = SUG_COLS.indexOf('상태') + 1, r = e.range;
+  if (r.getRow() < 2 || col < r.getColumn() || col > r.getLastColumn()) return;
+  const vals = sh.getRange(r.getRow(), col, r.getNumRows(), 1).getDisplayValues();
+  if (vals.some(v => String(v[0]).trim() === '승인')) applyApproved();
 }
 
 function dressDict(sh) {
@@ -137,8 +166,8 @@ function writeHelp(sh) {
   const lines = [
     ['사회 방언 통역기 사전', ''],
     ['이 시트가 통역기의 사전이에요', '깃허브 버전 통역기는 열 때마다 이 시트의 \'사전\' 탭을 읽어요. 고친 내용은 바로(늦어도 10분 안에) 보여요. 열 이름과 순서는 바꾸지 마세요.'],
-    ['제안이 들어오면', '\'제안\' 탭에 상태 \'대기\'로 쌓여요. 읽어 보고 상태를 \'승인\' 또는 \'반려\'로 바꾸세요. 칸 내용을 다듬은 뒤 승인해도 돼요.'],
-    ['사전에 넣기', '메뉴 \'사회 방언 사전 → 승인한 제안 사전에 넣기\'를 누르면 승인한 줄이 사전에 들어가고 상태가 \'반영됨\'으로 바뀌어요.'],
+    ['제안이 들어오면', '\'제안\' 탭에 상태 \'대기\'로 쌓여요. 읽어 보고 상태를 \'승인\' 또는 \'반려\'로 바꾸세요.'],
+    ['사전에 넣기', '상태를 \'승인\'으로 바꾸면 그 줄이 바로 사전에 들어가고 상태가 \'반영됨\'으로 바뀌어요. 칸을 다듬을 거면 승인하기 전에 고치세요. 시트 메뉴가 보이면 \'사회 방언 사전 → 승인한 제안 사전에 넣기\'로도 할 수 있어요.'],
     ['이미 있는 말이면', '같은 말투에 같은 말이 사전에 있으면 새 줄을 만들지 않고 그 줄을 고쳐요. 제안에서 비어 있는 칸은 건드리지 않고, 출처에 제안자를 덧붙여요.'],
     ['새로 들어가는 말', '확인 상태는 \'사용자 제안\', 자동 감지는 \'보통\'으로 들어가요. 밥, 체크처럼 일상에서도 흔한 말이면 자동 감지를 \'흔한 말\'로 바꿔 주세요. 그래야 엉뚱한 문장을 그 말투로 착각하지 않아요.'],
     ['메모 칸', '제안자가 적은 고칠 점이나 출처예요. 사전에는 들어가지 않으니 필요하면 직접 옮겨 적으세요.'],
@@ -175,7 +204,7 @@ function writeHelp(sh) {
 function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || 'csv';
   if (action === 'ping') {
-    const sh = SpreadsheetApp.getActive().getSheetByName(DICT);
+    const ss = book(), sh = ss && ss.getSheetByName(DICT);
     return json({ ok: true, rows: sh ? Math.max(sh.getLastRow() - 1, 0) : 0, time: new Date().toISOString() });
   }
   return ContentService.createTextOutput(dictCSV()).setMimeType(ContentService.MimeType.TEXT);
@@ -191,7 +220,7 @@ function dictCSV() {
     const got = cache.getAll(keys);
     if (keys.every(k => got[k] != null)) return keys.map(k => got[k]).join('');
   }
-  const sh = SpreadsheetApp.getActive().getSheetByName(DICT);
+  const ss = book(), sh = ss && ss.getSheetByName(DICT);
   const vals = sh ? sh.getDataRange().getDisplayValues() : [COLS];
   const head = vals[0].map(x => String(x).trim());
   const at = COLS.map(c => head.indexOf(c));
@@ -238,6 +267,7 @@ function doPost(e) {
   const sent = +(cache.get(rk) || 0);
   if (sent >= PER_DEVICE) return json({ ok: false, error: 'too_many' });
 
+  if (!book()) return json({ ok: false, error: 'no_sheet' });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return json({ ok: false, error: 'busy' });
   try {
@@ -264,7 +294,8 @@ function doPost(e) {
 
 /* ---------- 승인한 제안을 사전에 넣기 ---------- */
 function applyApproved() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = book();
+  if (!ss) { say('시트가 아직 없어요. 먼저 setup을 실행하세요.'); return; }
   const sug = sugSheet();
   const dict = ss.getSheetByName(DICT);
   if (!dict) { say('\'사전\' 탭이 없어요. 먼저 setup을 실행하세요.'); return; }
@@ -329,7 +360,7 @@ function applyApproved() {
 
 /* ---------- 도움 함수 ---------- */
 function sugSheet() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = book();
   let sh = ss.getSheetByName(SUG);
   if (!sh) { sh = ss.insertSheet(SUG); sh.getRange(1, 1, 1, SUG_COLS.length).setValues([SUG_COLS]); dressSug(sh); }
   return sh;
@@ -353,5 +384,5 @@ function json(o) {
 function say(msg) {
   console.log(msg);
   try { SpreadsheetApp.getUi().alert(msg); return; } catch (err) {}
-  try { SpreadsheetApp.getActive().toast(msg, '사회 방언 사전', 10); } catch (err) {}
+  try { book().toast(msg, '사회 방언 사전', 10); } catch (err) {}
 }
