@@ -43,6 +43,21 @@ claude-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;--claude-co
 .lead{max-width:62ch;margin:12px 0 0;font-size:17px;opacity:.94}
 #me{display:inline-flex;margin-top:12px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
 body[data-v=translate] .top{padding-bottom:112px}
+.tourbtn{display:flex;align-items:center;margin-top:12px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:999px;font-weight:600;font-size:15px}
+.tourbtn:hover{background:rgba(255,255,255,.14)}
+.tour{position:fixed;inset:0;z-index:1000}
+.tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(8,10,20,.62);outline:3px solid #fff;pointer-events:none;transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
+.tour-card{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--card);color:var(--ink);border-radius:16px;padding:16px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.tour-card h3{margin:2px 0 6px;font-size:19px}
+.tour-card p{margin:0}
+.tour-card .tb{line-height:1.6}
+.tour-card .row{margin-top:14px}
+.tour-card .next{background:var(--acc);color:#fff;border:0;font-weight:700}
+.tour-card .skip{border:0;background:transparent;color:var(--mut);padding:0 8px}
+.tour-dots{display:flex;gap:5px;margin-bottom:6px}
+.tour-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.tour-dots i.on{background:var(--acc)}
+@media (prefers-reduced-motion:reduce){.tour-hole{transition:none}}
 </style>
 <header class="top band">
   <div class="wrap">
@@ -58,6 +73,7 @@ body[data-v=translate] .top{padding-bottom:112px}
       <h1>사회 방언 통역기</h1>
       <p class="lead">세대, 직업, 지위가 다르면 같은 뜻도 다르게 말합니다. 문장을 넣고 바꿀 말투만 고르세요. 어떤 말투로 쓴 문장인지는 알아서 찾아 바꾸고, 무엇이 왜 달라졌는지와 숨은 속뜻까지 짚어 줍니다.</p>
       <span id="me" hidden></span>
+      <button id="tourBtn" type="button" class="tourbtn">처음이라면 · 사용법 보기</button>
     </div>
   </div>
 </header>
@@ -80,7 +96,9 @@ textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:
 .outtext{min-height:160px;border-radius:14px;padding:14px 16px;font-size:18px;line-height:1.7;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
 mark{background:var(--hl);color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 var(--acc)}
 mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--grp)}
-.ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.inrow{display:flex;justify-content:flex-end;margin-top:6px}
+.inrow button{font-size:14px;font-weight:600}
+.ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .ex button{min-height:44px;font-size:14px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .go{background:var(--acc);color:#fff;border:0;font-weight:700;font-size:18px;width:100%;margin-top:16px;min-height:54px;border-radius:14px}
@@ -110,8 +128,9 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
         <div class="desc"><span id="srcD"></span><span></span><span id="dstD"></span></div>
         <details class="manual" id="manual"><summary>감지가 틀렸다면 원래 말투를 직접 고르기</summary><label for="src">원래 문장의 말투<select id="src"></select></label></details>
         <div class="panes">
-          <div>
+          <div id="inpane">
             <textarea id="in" maxlength="600" aria-label="바꿀 문장"></textarea>
+            <div class="inrow"><button id="clear" type="button">문장 비우기</button></div>
             <div class="ex" id="exs"></div>
           </div>
           <div>
@@ -247,6 +266,21 @@ mark.d{background:light-dark(#e2e7ff,#1f2a66);box-shadow:inset 0 -2px 0 var(--gr
   <div class="wrap">사회 방언 통역기 · 통역은 두 단계로 합니다. 먼저 말투 사전으로 아는 표현을 바꾸고, 사전에 없는 말만 AI가 번역하면서 문장을 자연스럽게 다듬습니다. AI가 번역한 부분은 틀릴 수 있어요. 판교 IT 말투 사전은 「2025년 판교어 총정리」(한걸음 더, 성장하는 삶)를 바탕으로 했습니다.</div>
 </footer>
 
+<div id="tour" class="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourT" aria-describedby="tourB">
+  <div class="tour-hole" id="tourHole"></div>
+  <div class="tour-card" id="tourCard">
+    <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+    <p class="small mut" id="tourN"></p>
+    <h3 id="tourT"></h3>
+    <p class="tb" id="tourB"></p>
+    <div class="row">
+      <button type="button" class="skip" id="tourSkip">건너뛰기</button>
+      <span style="flex:1"></span>
+      <button type="button" id="tourPrev">이전</button>
+      <button type="button" class="next" id="tourNext">다음</button>
+    </div>
+  </div>
+</div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -2614,8 +2648,67 @@ $('#toClaude').onclick=async()=>{
  window.open(CLAUDE_URL,'_blank','noopener');
  $('#toClaudeMsg').textContent=ok?'문장을 복사했어요. 열린 claude.ai 통역기 입력 칸에 붙여 넣고 통역하기를 누르세요.':'열린 claude.ai 통역기에 문장을 넣고 통역하기를 누르세요.';
 };
+/* 문장 비우기 */
+$('#clear').onclick=()=>{inp.value='';LS.set('sbt.draft','');if(src.value==='auto') showDet(null);inp.focus()};
+
+/* ---------- 처음 들어왔을 때 사용법 안내(건너뛸 수 있음, ‘사용법 보기’로 다시 볼 수 있음) ---------- */
+const TOUR=[
+ {el:'#inpane',t:'바꾸고 싶은 문장을 넣어요',b:()=>'직접 쓰거나, 아래 예문 버튼을 눌러 보세요. ‘문장 비우기’를 누르면 입력 칸을 한 번에 지워요.'},
+ {el:'.srcbox',t:'원래 말투는 알아서 찾아요',b:()=>'문장에 든 사전 표현을 보고 어떤 말투인지 알아내요. 여러 말투가 섞여도 괜찮아요. 틀렸다면 아래 ‘원래 말투를 직접 고르기’에서 바꿀 수 있어요.'},
+ {el:'label[for=dst]',t:'바꿀 말투를 골라요',b:()=>'표준어로 풀어도 되고, 군대·판교 IT·공문서 말투처럼 다른 말투로 바꿔도 돼요.'},
+ {el:'#go',t:'통역하기를 눌러요',b:()=>offClaude?'사전으로 먼저 바꿔요. 여기서는 AI를 쓸 수 없어서, 사전에 없는 말까지 다듬으려면 아래 ‘claude.ai에서 AI로 다듬기’를 누르세요.':'사전으로 먼저 바꾸고, 사전에 없는 말은 AI가 이어서 번역하고 문장을 자연스럽게 다듬어요.'},
+ {el:'#out',t:'결과를 확인해요',b:()=>'아래 ‘무엇이 달라졌나’에 바뀐 말마다 뜻과 이유가 나와요. 파란 표시는 사전으로, 주황 표시는 AI가 바꾼 말이에요. 마음에 들면 복사하거나 단어장에 저장하세요.'},
+ {el:'.aisw',t:'사전만 쓰기',b:()=>offClaude?'claude.ai 밖이라 처음부터 켜져 있어요. 사전으로만 바꾸고, 사전에 없는 말은 원문 그대로 둬요.':'켜면 AI를 부르지 않아요. Claude 사용량이 나가지 않는 대신, 사전에 없는 말은 원문 그대로 남아요.'},
+ {el:'.tabs',t:'다른 화면도 있어요',b:()=>`‘말투 사전’에서 ${D.length.toLocaleString('ko-KR')}개 표현의 뜻과 출처를 찾아보고, ‘말투 테스트’로 내 말투를 알아보고, 저장한 통역은 ‘단어장’에서 다시 볼 수 있어요.`}
+];
+let tourI=-1,tourBack=null;
+function tourPlace(){
+ if(tourI<0) return;
+ const s=TOUR[tourI],el=document.querySelector(s.el);if(!el) return;
+ const r=el.getBoundingClientRect(),pad=6,hole=$('#tourHole'),card=$('#tourCard');
+ Object.assign(hole.style,{top:(r.top-pad)+'px',left:(r.left-pad)+'px',width:(r.width+pad*2)+'px',height:(r.height+pad*2)+'px'});
+ const vw=innerWidth,vh=innerHeight,ch=card.offsetHeight,cw=card.offsetWidth,gap=14;
+ let top;
+ if(vh-r.bottom-pad>=ch+gap*2) top=r.bottom+pad+gap;
+ else if(r.top-pad>=ch+gap*2) top=r.top-pad-gap-ch;
+ else top=vh-ch-12;
+ card.style.top=Math.max(12,top)+'px';
+ card.style.left=Math.min(Math.max(12,r.left),vw-cw-12)+'px';
+}
+function tourShow(i){
+ tourI=i;const s=TOUR[i],el=document.querySelector(s.el);
+ if(el&&el.scrollIntoView) el.scrollIntoView({block:'center',behavior:'auto'});
+ $('#tourN').textContent=`${i+1} / ${TOUR.length}`;
+ $('#tourT').textContent=s.t;$('#tourB').textContent=s.b();
+ $('#tourDots').innerHTML=TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
+ $('#tourPrev').hidden=i===0;
+ $('#tourNext').textContent=i===TOUR.length-1?'시작하기':'다음';
+ (window.requestAnimationFrame||setTimeout)(()=>{tourPlace();$('#tourNext').focus()});
+}
+function tourStart(){
+ tourBack=document.activeElement;
+ const go=()=>{$('#tour').hidden=false;tourShow(0)};
+ if(document.body.dataset.v!=='translate'){location.hash='translate';setTimeout(go,80)}else go();
+}
+function tourEnd(){
+ $('#tour').hidden=true;tourI=-1;LS.set('sbt.tour',true);
+ window.scrollTo(0,0);(tourBack&&tourBack!==document.body?tourBack:inp).focus();
+}
+$('#tourNext').onclick=()=>tourI<TOUR.length-1?tourShow(tourI+1):tourEnd();
+$('#tourPrev').onclick=()=>{if(tourI>0) tourShow(tourI-1)};
+$('#tourSkip').onclick=tourEnd;
+$('#tourBtn').onclick=tourStart;
+$('#tour').addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.preventDefault();tourEnd()}
+ else if(e.key==='ArrowRight'){e.preventDefault();$('#tourNext').click()}
+ else if(e.key==='ArrowLeft'){e.preventDefault();$('#tourPrev').click()}
+ else if(e.key==='Tab'){const f=[...$('#tourCard').querySelectorAll('button')].filter(b=>!b.hidden);const a=f.indexOf(document.activeElement);e.preventDefault();f[(a+(e.shiftKey?-1:1)+f.length)%f.length].focus()}
+});
+addEventListener('resize',tourPlace);addEventListener('scroll',tourPlace,{passive:true});
+
 $('#min').value=MULTI0.text;renderMPick();renderMulti(MULTI0.items,'예시 결과예요. 문장을 바꾸고 ‘여러 말투로 보기’를 누르면 새로 만듭니다.');
 persist();showMe();route();
+if(!LS.get('sbt.tour',false)&&document.body.dataset.v==='translate') setTimeout(tourStart,400);
 }
 </script>
 </body>
