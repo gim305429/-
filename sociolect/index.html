@@ -2651,7 +2651,7 @@ $('#toClaude').onclick=async()=>{
 /* 문장 비우기 */
 $('#clear').onclick=()=>{inp.value='';LS.set('sbt.draft','');if(src.value==='auto') showDet(null);inp.focus()};
 
-/* ---------- 처음 들어왔을 때 사용법 안내(건너뛸 수 있음, ‘사용법 보기’로 다시 볼 수 있음) ---------- */
+/* ---------- 들어올 때마다 사용법 안내(건너뛸 수 있음, ‘사용법 보기’로 다시 볼 수 있음) ---------- */
 const TOUR=[
  {el:'#inpane',t:'바꾸고 싶은 문장을 넣어요',b:()=>'직접 쓰거나, 아래 예문 버튼을 눌러 보세요. ‘문장 비우기’를 누르면 입력 칸을 한 번에 지워요.'},
  {el:'.srcbox',t:'원래 말투는 알아서 찾아요',b:()=>'문장에 든 사전 표현을 보고 어떤 말투인지 알아내요. 여러 말투가 섞여도 괜찮아요. 틀렸다면 아래 ‘원래 말투를 직접 고르기’에서 바꿀 수 있어요.'},
@@ -2691,7 +2691,7 @@ function tourStart(){
  if(document.body.dataset.v!=='translate'){location.hash='translate';setTimeout(go,80)}else go();
 }
 function tourEnd(){
- $('#tour').hidden=true;tourI=-1;LS.set('sbt.tour',true);
+ $('#tour').hidden=true;tourI=-1;
  window.scrollTo(0,0);(tourBack&&tourBack!==document.body?tourBack:inp).focus();
 }
 $('#tourNext').onclick=()=>tourI<TOUR.length-1?tourShow(tourI+1):tourEnd();
@@ -2708,7 +2708,10 @@ addEventListener('resize',tourPlace);addEventListener('scroll',tourPlace,{passiv
 
 $('#min').value=MULTI0.text;renderMPick();renderMulti(MULTI0.items,'예시 결과예요. 문장을 바꾸고 ‘여러 말투로 보기’를 누르면 새로 만듭니다.');
 persist();showMe();route();
-if(!LS.get('sbt.tour',false)&&document.body.dataset.v==='translate') setTimeout(tourStart,400);
+/* 링크로 새로 들어오거나 새로고침할 때마다 안내를 띄움.
+   다른 앱에 갔다 돌아올 때는 페이지가 다시 열리지 않으니 뜨지 않고,
+   휴대폰이 메모리를 아끼려고 탭을 내렸다가 다시 띄운 경우(wasDiscarded)도 띄우지 않음 */
+if(!document.wasDiscarded&&document.body.dataset.v==='translate') setTimeout(tourStart,400);
 }
 </script>
 </body>
