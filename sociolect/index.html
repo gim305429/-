@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>사회 방언 통역기</title>
-<meta name="claude:search" content="세대, 직업 집단, 사회적 지위에 따라 달라지는 한국어 말투를 서로 바꿔 주는 사회 방언 통역기입니다. 문장을 넣고 바꿀 말투만 고르면 원래 문장이 어떤 말투인지는 사전으로 알아내고, 바뀐 표현마다 어휘, 문체, 표기, 높임, 화용 중 무엇이 달라졌는지와 속뜻을 짚어 줍니다. 판교 IT 말투, 건설 현장 은어, 군대 말투, 게이머·방송·기자 은어, 공문서체, 요식업 현장 용어, 의료계 약어, 상사와 신입, 갑과 을의 말을 담은 말투 사전과 내 말투 세대를 알아보는 테스트, 단어장이 함께 있습니다. 파란 띠 위에 흰 통역 카드가 놓인 앱 화면입니다.">
+<meta name="claude:search" content="세대, 직업 집단, 사회적 지위에 따라 달라지는 한국어 말투를 서로 바꿔 주는 사회 방언 통역기입니다. 문장을 넣고 바꿀 말투만 고르면 말투 사전으로 원래 말투를 알아내 바꾸고, 바뀐 표현마다 뜻과 이유를 짚어 줍니다. 사전에 없는 말은 누구나 제안할 수 있고, 검토를 거쳐 사전에 더해집니다. 말투 사전, 말투 테스트, 말투 퀴즈, 단어장도 있습니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
@@ -109,6 +109,7 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
 .go:disabled{opacity:.6;cursor:progress}
 .go.stop{background:var(--ink);color:var(--bg)}
 .tag.ok{background:var(--blue);color:#fff}
+.dc .fix{justify-self:start;border:0;background:transparent;color:var(--mut);padding:0;min-height:36px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .tag.ai{background:var(--acc);color:#fff}
 .outtext.err{background:var(--hl)}
 .note{border-radius:14px;padding:12px 16px;margin-top:12px;background:var(--soft)}
@@ -142,55 +143,30 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
             <div class="row">
               <button id="copy" type="button">복사</button>
               <button id="saveTr" type="button">단어장에 저장</button>
-              <button id="stage" type="button" hidden>사전 결과 보기</button>
               <span id="mode" class="small mut"></span>
             </div>
-            <div id="ainote" class="note warn" hidden><b>AI로 다듬지 못했어요</b><span></span></div>
           </div>
         </div>
         <button id="go" class="go" type="button">통역하기</button>
-        <label class="aisw" for="donly"><input type="checkbox" id="donly"><span><b>사전만 쓰기</b> <span class="small mut">AI를 부르지 않아 Claude 사용량이 나가지 않아요. 사전에 없는 말은 원문 그대로 남아요.</span></span></label>
-        <div id="toClaudeBox" class="toclaude" hidden><button type="button" id="toClaude">claude.ai에서 AI로 다듬기 ↗</button><span class="small mut" id="toClaudeMsg">Claude 계정이 있으면 claude.ai의 통역기에서 AI가 사전에 없는 말까지 다듬어 줘요. 누르면 입력한 문장을 복사해 두니 열린 창에 붙여 넣으세요.</span></div>
+        <div class="sugrow"><p class="small mut">사전에 없는 말이 남았거나 풀이가 이상하면 알려 주세요. 검토한 뒤 사전에 넣어요.</p><button type="button" id="sugTr" class="sugbtn">사전에 말 제안하기</button></div>
         <div id="sub" class="note" hidden><b>속뜻</b><span></span></div>
         <div id="warn" class="note warn" hidden><b>주의할 표현</b><span></span></div>
         <h3>무엇이 달라졌나</h3>
-        <p class="small mut" style="margin:0 0 6px">파란 표시는 사전으로 바꾼 말, 주황 표시는 사전에 없어서 AI가 번역한 말이에요.</p>
+        <p class="small mut" style="margin:0 0 6px">파란 표시는 사전으로 바꾼 말이에요. 사전에 없는 말은 원문 그대로 남아요.</p>
         <ol id="chg" class="chg"></ol>
       </section>
     </div>
   </div>
 
 <style>
-.multi{background:var(--soft)}
-.multi h2,.view h2{font-size:clamp(28px,4vw,40px)}
-.mhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:end}
-.aisw{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:15px;cursor:pointer;min-height:44px}
-.toclaude{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px}
-.toclaude button{min-height:44px;font-weight:700}
-.toclaude .small{flex:1 1 240px}
-.aisw input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--blue)}
-.mform{display:flex;gap:8px;flex-wrap:wrap}
-.mform input{flex:1 1 220px;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:17px}
-.mform button{background:var(--blue);color:#fff;border:0;font-weight:700;min-height:50px}
+.view h2{font-size:clamp(28px,4vw,40px)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
 .chips button{border-radius:999px;min-height:44px;display:inline-flex;align-items:center;gap:6px;font-size:15px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px;margin-top:20px}
-.mc{background:var(--card);border-radius:16px;padding:16px 18px;border:1px solid var(--line);display:grid;gap:8px;align-content:start}
-.mc q{font-size:19px;line-height:1.5;quotes:none;font-weight:600}
-.mc .small{color:var(--mut)}
+.sugrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+.sugrow p{margin:0;flex:1 1 260px}
+.sugbtn{font-weight:700;min-height:44px}
 </style>
-  <section class="band multi" aria-labelledby="mh">
-    <div class="wrap">
-      <div class="mhead">
-        <div><h2 id="mh">한 문장, 여러 말투</h2><p class="mut" style="margin:10px 0 0">표준어 문장 하나가 집단과 지위에 따라 어떻게 달라지는지 나란히 봅니다.</p></div>
-        <form class="mform" id="mform"><input id="min" maxlength="200" aria-label="여러 말투로 바꿀 문장"><button type="submit" id="mgo">여러 말투로 보기</button></form>
-      </div>
-      <div class="chips" id="mpick" aria-label="보고 싶은 말투"></div>
-      <div class="mgrid" id="mgrid"></div>
-      <p class="small mut" id="mmode"></p>
-    </div>
-  </section>
 </main>
 
 <style>
@@ -211,6 +187,7 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
     <h2 id="dh">말투 사전</h2>
     <p class="mut" style="max-width:68ch">세대 말투, 직업·집단 은어, 지위와 관계에서 나오는 돌려 말하기를 모았습니다. 유래가 확실하지 않은 말은 ‘~로 봄’으로 표시했고, ‘바꿔 쓸 말’은 통역할 때 그 자리에 넣는 짧은 말입니다.</p>
     <p class="small mut" style="max-width:68ch">판교 IT 말투의 말·원래 말·해석은 「2025년 판교어 총정리」(한걸음 더, 성장하는 삶, <a href="https://warmline.tistory.com/">warmline.tistory.com</a>)를 바탕으로 했고, ‘바꿔 쓸 말’과 ‘이 앱에서 추가’ 항목은 이 앱이 붙였습니다. 건설 현장 말투는 국립국어원의 건설 분야 일본어 순화 자료, 한국도로공사의 도로 분야 다듬은 말 보도, 법제처 정비 권고 용어를 바탕으로 했고, 군대 말투는 국방부 교재 『바른·고운·쉬운 병영 언어』(2015)의 순화 목록을 인용한 이관희(2018, 『새국어생활』)와 국방부 관련 보도를 바탕으로 했습니다. 게이머, 방송·기자, 공문서 말투는 제공받은 용어 자료 세 가지(게이머 은어 100개, 방송·기자 은어 자료집, 공문서 용어 자료)의 뜻풀이를 그대로 싣고, 기자 은어 보도, 행정용어 순화 자료 등에서 찾은 말을 더했습니다. 요식업 말투는 제공받은 「요식업 사회 방언·현장 용어」 150개만으로, 의료계 말투는 「의료계 사회 방언·전문 용어」 178개만으로 만들었습니다. 의료계 항목은 말투를 이해하기 위한 교육용이라 실제 진료나 투약 판단에 쓰면 안 됩니다. 항목마다 출처와 확인 상태를 적었고, 나머지 말투는 이 앱의 초안이라 확인이 필요합니다.</p>
+    <div class="sugrow"><p class="small mut">찾는 말이 없거나 풀이가 틀렸으면 알려 주세요. 검토한 뒤 사전에 넣어요.</p><button type="button" id="sugNew" class="sugbtn">새 말 제안하기</button></div>
     <p class="small mut" style="max-width:68ch">통역할 때는 문장에 든 사전 표현으로 원래 말투를 알아냅니다. ‘흔한 말’ 표시가 있는 항목(체크, 파티, 백업처럼 일상에서도 쓰는 말)은 그 말투의 다른 표현이 함께 있을 때만 바꿉니다.</p>
     <div class="chips" id="dgroups" aria-label="말투 고르기"></div>
     <div class="chips" id="dsubs" hidden aria-label="판교 IT 분류"></div>
@@ -288,8 +265,49 @@ mark.d{background:var(--hlb);box-shadow:inset 0 -2px 0 var(--grp)}
 </section>
 
 <footer class="band small mut" style="border-top:1px solid var(--line)">
-  <div class="wrap">사회 방언 통역기 · 통역은 두 단계로 합니다. 먼저 말투 사전으로 아는 표현을 바꾸고, 사전에 없는 말만 AI가 번역하면서 문장을 자연스럽게 다듬습니다. AI가 번역한 부분은 틀릴 수 있어요. 판교 IT 말투 사전은 「2025년 판교어 총정리」(한걸음 더, 성장하는 삶)를 바탕으로 했습니다.</div>
+  <div class="wrap">사회 방언 통역기 · 말투 사전으로만 바꿉니다. 사전은 쓰는 사람들이 제안한 말을 검토해 함께 채워 가요. 판교 IT 말투 사전은 「2025년 판교어 총정리」(한걸음 더, 성장하는 삶)를 바탕으로 했습니다.</div>
 </footer>
+
+<style>
+.sug{position:fixed;top:0;left:0;right:0;bottom:0;z-index:900;background:rgba(8,10,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sug[hidden]{display:none}
+@media (min-width:640px){.sug{align-items:center}}
+.sug-card{background:var(--card);color:var(--ink);border-radius:18px;width:min(560px,100%);max-height:calc(100vh - 24px);overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.sug-card h3{margin:0 0 4px;font-size:22px}
+.sug-card p{margin:0}
+.sug-card form{display:grid;gap:12px;margin-top:14px}
+.sug-card label{display:grid;gap:5px;font-size:14px;font-weight:600;color:var(--mut)}
+.sug-card input,.sug-card textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;width:100%}
+.sug-card textarea{min-height:76px;resize:vertical}
+.sug-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.sug-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sug-msg{font-size:15px;line-height:1.5}
+.sug-msg:empty{display:none}
+.sug-msg.err{color:var(--acc);font-weight:600}
+.sug-msg.ok{font-weight:700}
+.sug-card .send{background:var(--acc);color:#fff;border:0;font-weight:700;min-height:48px;display:inline-flex;align-items:center;padding:0 18px;border-radius:12px;text-decoration:none}
+</style>
+<div id="sug" class="sug" hidden role="dialog" aria-modal="true" aria-labelledby="sugT" aria-describedby="sugD">
+  <div class="sug-card">
+    <h3 id="sugT">사전에 말 제안하기</h3>
+    <p class="small mut" id="sugD">보낸 제안은 검토한 뒤 사전에 넣어요. 이름 대신 별명만 적어 주세요.</p>
+    <form id="sugF" novalidate>
+      <div class="sug-two">
+        <label>제안 종류<select id="sKind"><option value="새 말">새 말</option><option value="고침">고침</option></select></label>
+        <label>말투<select id="sG"></select></label>
+      </div>
+      <label>말 (필수)<input id="sW" maxlength="40" autocomplete="off"></label>
+      <label>뜻 (필수)<textarea id="sM" maxlength="300"></textarea></label>
+      <label>바꿔 쓸 말 · 통역할 때 그 자리에 넣을 짧은 말<input id="sS" maxlength="80" autocomplete="off"></label>
+      <label>예문<input id="sEx" maxlength="200" autocomplete="off"></label>
+      <label><span id="sMemoL">출처나 더 할 말</span><textarea id="sMemo" maxlength="300"></textarea></label>
+      <label>별명 (선택)<input id="sNick" maxlength="20" autocomplete="nickname"></label>
+      <div class="sug-hp" aria-hidden="true"><label>홈페이지<input id="sHp" tabindex="-1" autocomplete="off"></label></div>
+      <p id="sugMsg" class="sug-msg" role="status" aria-live="polite"></p>
+      <div class="row"><button type="submit" class="send" id="sugSend">보내기</button><a class="send" id="sugGo" href="#" target="_blank" rel="noopener" hidden>깃허브 버전에서 보내기 ↗</a><button type="button" id="sugClose">닫기</button></div>
+    </form>
+  </div>
+</div>
 
 <div id="tour" class="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tourT" aria-describedby="tourB">
   <div class="tour-hole" id="tourHole"></div>
@@ -2106,25 +2124,8 @@ const MORE={army:[
  '트리아지 끝나면 협진 요청하고, 핍뇨 있으니까 I&O 체크해 주세요.',
  'POD 2일째인데 반발통 있고 WBC 올라서 R/O 복막염이에요.'
 ]};
-/* 처음 화면의 예시 결과: 1단계는 실제로 사전을 돌리고, 2단계 AI 결과는 미리 써 둔 예시 */
-const EX0={src:'pangyo',dst:'std',text:SENT.pangyo,mode:'예시 결과',ai:{
- result:'이번 집중 작업 기간의 범위가 확정됐으니까 의존 관계가 있는 건 업무 메신저로 의견을 맞춰 주세요. 마감일이 빠듯하면 바로 상부 보고하고, 대안 계획은 대략적으로 잡아 두죠.',
- changes:[{from:'플랜B',to:'대안 계획',type:'어휘',note:'영어 plan B, 사전에 없는 말이라 AI가 번역'}],
- overrides:[],
- subtext:'판교 말투는 영어 업무 용어를 우리말 문장에 그대로 섞고, ‘-죠’처럼 부드러운 권유로 지시하는 게 특징이에요.',
- warn:''}};
-
-const MULTI0={text:'오늘 안에 마무리하고 바로 알려 주세요.',items:[
- {id:'teen',text:'오늘 안에 끝내고 바로 톡 ㄱㄱ',note:'‘ㄱㄱ’(고고)처럼 초성으로 줄여 씀'},
- {id:'mz',text:'오늘 안으로 마무리하고 바로 공유 부탁해요!',note:'‘공유’와 느낌표로 부드럽게 요청'},
- {id:'senior',text:'오늘 안으로 다 끝내 놓고 바로 연락 주거라.',note:'‘-거라’ 같은 예스러운 명령형'},
- {id:'pangyo',text:'EOD까지 마무리하고 바로 슬랙으로 핑 주세요.',note:'영어 약어와 업무 도구 이름을 섞음'},
- {id:'site',text:'오늘 중으로 시마이하고 바로 연락 줘.',note:'일본어에서 온 현장 은어 ‘시마이’'},
- {id:'army',text:'오늘 중으로 마무리하고 즉시 보고하도록.',note:'‘-도록’으로 끝내는 지시형'},
- {id:'boss',text:'오늘 중에 정리되면 한번 공유해 줘.',note:'부드럽게 들려도 기한은 오늘'},
- {id:'gov',text:'금일 중 완료 후 즉시 회신 바람.',note:'‘금일’, ‘-바람’ 같은 공문서 맺음'}
-]};
-
+/* 처음 화면의 예시 문장 */
+const EX0={dst:'std',text:SENT.pangyo};
 /* ---------- 1단계: 사전 통역 ---------- */
 /* 자동 감지 무게: 2 그 말투에서만 쓰는 뚜렷한 말, 1 보통, 0 흔한 말이라 감지에 세지 않음(그 말투가 감지됐을 때만 바꿈), -1 사전에만 싣고 통역에서는 찾지 않음 */
 const WT_OLD={
@@ -2680,86 +2681,12 @@ function dictTranslate(text,src,dst){
  const pos=c=>{const i=text.indexOf(c.from);return i<0?1e9:i};ch.sort((a,b)=>pos(a)-pos(b));
  return {result:t,changes:ch,subtext:sub.join(' '),warn:[...new Set(found.filter(f=>f.warn).map(f=>f.warn))].join(' '),found,det,auto:src==='auto'};
 }
-/* 2단계 AI 결과를 사전 결과와 합치고, 사전 표현이 결과에 그대로 남았는지 검사 */
-function hasWords(text,t){const toks=t.split(/\s+/).filter(Boolean);return toks.length>0&&toks.every((k,i)=>text.includes(i===toks.length-1&&k.length>=3?k.slice(0,-1):k))}
-function merge(dres,ai){
- const ov=ai.overrides||[];
- const dch=dres.changes.map(c=>{
-  if(hasWords(ai.result,c.to)) return Object.assign({},c,{src:'사전'});
-  const o=ov.find(x=>x.term&&(x.term.includes(c.from)||c.from.includes(x.term)));
-  return Object.assign({},c,{src:'AI가 바꿈',note:(o&&o.reason?'문맥상 사전 뜻을 쓰지 않음: '+o.reason:'AI가 사전 표현을 다른 말로 바꿨어요')+' · 사전 뜻: '+c.note});
- });
- const ach=ai.changes.map(c=>Object.assign({},c,{src:'AI 번역'}));
- return {result:ai.result,changes:dch.concat(ach),subtext:ai.subtext||dres.subtext,warn:[ai.warn,dres.warn].filter(Boolean).join(' '),det:dres.det,from:ai.from||'',
-  nd:dch.filter(c=>c.src==='사전').length,na:ach.length,nx:dch.filter(c=>c.src!=='사전').length};
-}
-
 /* ---------- Claude 연결 ---------- */
 const caps={};
 function cap(name,ms){
  if(!caps[name]) caps[name]=(async()=>{try{return window.claude&&window.claude.use?await window.claude.use(name):null}catch(e){return null}})();
  return ms?Promise.race([caps[name],new Promise(r=>setTimeout(()=>r(null),ms))]):caps[name];
 }
-function refs(ids){return ids.flatMap(id=>D.filter(d=>d.g===id&&!d.w.startsWith('-')&&d.wt>=1).sort((a,b)=>(b.wt||0)-(a.wt||0)).slice(0,ids.length>2?12:40)).map(d=>`${d.w}=${d.s||d.m}`).join(', ')}
-const ERR={
- none:'이 화면에서는 AI 통역을 쓸 수 없어요. claude.ai에서 이 페이지를 열어 주세요.',
- not_granted:'Claude 사용을 허락하지 않아 통역하지 못했어요. 페이지를 새로 열고 허락 창에서 허용해 주세요.',
- sampling_disabled:'이 계정에서는 AI 통역을 쓸 수 없어요.',
- capability_disabled:'이 화면에서는 AI 통역을 쓸 수 없어요.',
- not_declared:'이 화면에서는 AI 통역을 쓸 수 없어요.',
- capability_removed:'Claude 앱을 최신 버전으로 바꾼 뒤 다시 열어 주세요.',
- rate_limited:'요청이 많거나 사용 한도에 닿았어요. 잠시 뒤 다시 눌러 주세요.',
- session_expired:'로그인이 풀렸어요. 다시 로그인한 뒤 눌러 주세요.',
- refused:'Claude가 이 문장은 통역하지 않았어요. 문장을 바꿔 보세요.',
- invalid_json:'AI 답을 읽지 못했어요. 다시 눌러 주세요.',
- empty:'AI 답이 비어 있었어요. 다시 눌러 주세요.',
- empty_completion:'AI 답이 비어 있었어요. 다시 눌러 주세요.',
- prompt_too_large:'문장이 너무 길어요. 줄여서 다시 해 주세요.'
-};
-const errMsg=e=>ERR[e&&e.code]||'연결이 잠시 끊겼어요. 다시 눌러 주세요.';
-async function askJSON(S,prompt,signal,onText){
- if(typeof S.json==='function') return await S.json(prompt,{signal,onText,modelTier:'default'});
- const r=await S(prompt,{signal,onText,modelTier:'default'});
- const m=String(r.text||'').match(/\{[\s\S]*\}/);
- return JSON.parse(m?m[0]:'{}');
-}
-const str=v=>typeof v==='string'?v:'';
-/* 2단계: 사전이 처리하지 못한 부분만 AI가 맡음 */
-async function aiTranslate(text,gs,dst,signal,onText,dres){
- const S=await cap('sample',15000);if(!S) throw {code:'none'};
- const B=GI[dst],RK=['boss','newbie','gap','eul'];
- const rank=RK.includes(dst)||gs.some(g=>RK.includes(g));
- const fixed=dres.changes,meaningOnly=dres.found.filter(f=>!keysOf(f).some(p=>p[1]));
- const srcLine=gs.length?gs.map(g=>`${GI[g].name} — ${GI[g].desc}`).join(' / ')+(dres.auto?' (사전 표현으로 자동 감지함. 사전에 없는 다른 말투가 더 섞여 있을 수 있다)':''):'사전으로는 알아내지 못했다. 원문을 보고 어떤 말투인지 스스로 판단한다.';
- const prompt=`너는 한국어 사회 방언(세대·직업 집단·사회적 지위에 따라 달라지는 말투) 통역가다.
-통역은 두 단계다. 1단계는 말투 사전으로 이미 끝났고, 너는 2단계로 사전이 처리하지 못한 부분만 맡는다.
-
-원래 문장의 말투: ${srcLine}
-바꿀 말투: ${B.name} — ${B.desc}
-
-원문: """${text}"""
-1단계 결과(사전으로 단어만 바꾼 문장): """${dres.result}"""
-${fixed.length?`사전으로 바꾼 표현(이 단어는 그대로 쓴다):\n${fixed.map(c=>`- ${c.from} → ${c.to}`).join('\n')}`:'사전으로 바꾼 표현은 없다.'}
-${meaningOnly.length?`사전에 뜻만 있고 바꿔 쓸 말이 없는 용어(그대로 두거나, 바꿀 말투에 필요하면 뜻을 살려 풀어 쓴다):\n${meaningOnly.slice(0,20).map(f=>`- ${f.w}: ${f.m}`).join('\n')}`:''}
-${dst!=='std'?`바꿀 말투 참고 용어(말=뜻): ${refs([dst])}`:''}
-
-할 일:
-1. 1단계 결과를 바탕으로 쓴다. 사전으로 바꾼 표현은 그 단어를 그대로 두고 조사·어미·띄어쓰기만 고칠 수 있다. 단, 그 뜻이 이 문장의 문맥과 분명히 맞지 않을 때만 문맥에 맞는 말로 바꾸고 overrides에 {"term":"원문 표현","reason":"짧은 이유"}로 적는다.
-2. 사전이 바꾸지 못하고 남은 원래 말투 표현(신조어, 업무 용어, 외래어, 줄임말, 은어)을 바꿀 말투로 바꾼다. 이미 바꿀 말투에 맞는 표현은 그대로 둔다.
-3. 단어만 갈아 끼워 어색해진 문장을 자연스럽게 다듬고, 문체(종결어미)·높임·표기·돌려 말하기도 바꿀 말투에 맞춘다. 뜻과 사실은 원문 그대로 둔다.
-4. 과장하거나 희화화하지 말고, 비하·혐오·욕설 표현은 만들지 않는다. 입력에 그런 표현이 있으면 중립적인 말로 바꾸고 warn에 이유를 짧게 적는다.
-${rank?'지위·관계 말투가 걸려 있으니, 돌려 말한 속뜻을 subtext에 한두 문장으로 풀어라.':'돌려 말한 속뜻이나 이 말투다운 특징이 있으면 subtext에 한두 문장으로, 없으면 빈 문자열.'}
-from에는 원래 문장이 어떤 말투인지 짧게 적는다(예: "게이머", "10대", "공문서", "표준어", 섞였으면 "군대·공문서").
-changes에는 2번에서 네가 직접 바꾼 표현만 원문 순서대로 최대 10개 넣는다(사전으로 바꾼 표현과 조사·어미 손질은 넣지 않는다). from은 원문에 그대로 있는 부분, to는 결과에 그대로 있는 부분, type은 어휘·문체·표기·높임·화용 중 하나, note는 바꾼 이유와 유래를 40자 안팎으로(뜻이 확실하지 않으면 '추정'이라고 쓴다).
-JSON만 출력: {"from":"","result":"","changes":[{"from":"","to":"","type":"","note":""}],"overrides":[{"term":"","reason":""}],"subtext":"","warn":""}`;
- const v=await askJSON(S,prompt,signal,onText)||{};
- const res={result:str(v.result),subtext:str(v.subtext),warn:str(v.warn),from:str(v.from).slice(0,30),
-  changes:Array.isArray(v.changes)?v.changes.filter(c=>c&&typeof c.from==='string'&&typeof c.to==='string'&&c.to).slice(0,12).map(c=>({from:c.from,to:c.to,type:TYPES.includes(c.type)?c.type:'어휘',note:str(c.note)})):[],
-  overrides:Array.isArray(v.overrides)?v.overrides.filter(o=>o&&typeof o.term==='string'&&o.term).map(o=>({term:o.term,reason:str(o.reason)})):[]};
- if(!res.result) throw {code:'empty'};
- return res;
-}
-
 /* ---------- 통역 화면 ---------- */
 const src=$('#src'),dst=$('#dst'),inp=$('#in'),out=$('#out');
 function opts(){return CATS.map(c=>`<optgroup label="${c}">${G.filter(g=>g.cat===c).map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('')}
@@ -2770,25 +2697,24 @@ function markup(text,terms){
  r.sort((a,b)=>a[0]-b[0]);let o='',p=0;r.forEach(([a,b,c])=>{o+=esc(t.slice(p,a))+`<mark class="${c}">`+esc(t.slice(a,b))+'</mark>';p=b});
  return o+esc(t.slice(p));
 }
-const SRC_CLS={'사전':'ok','AI 번역':'ai','AI가 바꿈':''};
 let cur=null;
 function showRes(res,mode){
  cur={src:src.value,det:res.det||[],dst:dst.value,text:inp.value,res};
  out.className='outtext';
- out.innerHTML=markup(res.result,res.changes.filter(c=>c.src!=='AI가 바꿈').map(c=>({t:c.to,c:c.src==='AI 번역'?'a':'d'})));
+ out.innerHTML=markup(res.result,res.changes.map(c=>({t:c.to,c:'d'})));
  $('#mode').textContent=mode||'';
  const sb=$('#sub'),wn=$('#warn');
  sb.hidden=!res.subtext;sb.querySelector('span').textContent=res.subtext;
  wn.hidden=!res.warn;wn.querySelector('span').textContent=res.warn;
- $('#chg').innerHTML=res.changes.length?res.changes.map(c=>`<li><div class="pair"><span>${esc(c.from)}</span><span class="mut">→</span><span class="to">${esc(c.to)}</span><span class="tag">${esc(c.type)}</span>${c.g&&GI[c.g]&&(res.det||[]).length>1?`<span class="tag">${esc(GI[c.g].name)}</span>`:''}${c.src?`<span class="tag ${SRC_CLS[c.src]||''}">${esc(c.src)}</span>`:''}</div>${c.note?`<p>${esc(c.note)}</p>`:''}</li>`).join(''):'<li class="mut">사전에서 바꾼 표현이 없어요. 남은 부분은 AI가 번역합니다.</li>';
+ $('#chg').innerHTML=res.changes.length?res.changes.map(c=>`<li><div class="pair"><span>${esc(c.from)}</span><span class="mut">→</span><span class="to">${esc(c.to)}</span><span class="tag">${esc(c.type)}</span>${c.g&&GI[c.g]&&(res.det||[]).length>1?`<span class="tag">${esc(GI[c.g].name)}</span>`:''}</div>${c.note?`<p>${esc(c.note)}</p>`:''}</li>`).join(''):'<li class="mut">사전에서 바꾼 표현이 없어요. 바뀌어야 할 말이 있다면 위의 ‘사전에 말 제안하기’로 알려 주세요.</li>';
  $('#saveTr').textContent='단어장에 저장';
 }
 /* 원래 말투 칸: 자동 감지 결과나 직접 고른 말투 */
-function showDet(det,aiFrom){
+function showDet(det){
  const el=$('#det'),s=src.value;
  if(s!=='auto'){el.innerHTML=gchip(s)+'<span class="small mut">직접 고름</span>';return}
  if(!det){el.innerHTML='<span class="auto">자동 감지</span>';return}
- el.innerHTML=det.length?det.map(gchip).join(''):`<span class="auto">${aiFrom?'AI 판단 · '+esc(aiFrom):'사전 표현 없음 · AI가 판단해요'}</span>`;
+ el.innerHTML=det.length?det.map(gchip).join(''):'<span class="auto">사전에 있는 표현이 없어요</span>';
 }
 function descs(){
  const s=src.value;
@@ -2805,51 +2731,14 @@ function exChips(){
  $('#exs').innerHTML='<span class="small mut">예문</span>'+EXG.map(g=>`<button type="button" data-g="${g}">${g==='mix'?'여러 말투 섞기':dot(g)+' '+esc(GI[g].name)}</button>`).join('');
  $('#exs').querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=b.dataset.g,L=exList(g),i=exI[g]||0;exI[g]=i+1;inp.value=L[i%L.length];LS.set('sbt.draft',inp.value);showDet(null);inp.focus()});
 }
-let ctl=null,busy=false,tick=null;
-function setBusy(on){
- busy=on;const go=$('#go');go.textContent=on?'멈추기':'통역하기';go.classList.toggle('stop',on);
- if(!on&&tick){clearInterval(tick);tick=null}
-}
-/* 1단계 사전 → 2단계 AI(사전이 못 한 부분만) */
-let stages=null;
-const dictLabel=r=>`1단계 · 사전으로 바꾼 결과 (${r.changes.length}개)`;
-const finalLabel=r=>`최종 · 사전 ${r.nd}개 + AI ${r.na}개${r.nx?` · AI가 바꾼 사전 표현 ${r.nx}개`:''}`;
-function stageBtn(){const b=$('#stage');if(!stages||!stages.ai){b.hidden=true;return}b.hidden=false;b.textContent=stages.showing==='ai'?'사전 결과만 보기':'최종 결과 보기'}
-$('#stage').onclick=()=>{
- if(!stages||!stages.ai) return;
- stages.showing=stages.showing==='ai'?'dict':'ai';
- if(stages.showing==='ai') showRes(stages.ai,stages.aiLabel);else showRes(stages.dict,dictLabel(stages.dict));
- stageBtn();
-};
-function aiNote(msg){const n=$('#ainote');n.hidden=!msg;n.querySelector('span').textContent=msg||''}
-async function run(){
- if(busy){if(ctl) ctl.abort();return}
+const dictLabel=r=>r.changes.length?`사전으로 바꾼 말 ${r.changes.length}개`:'사전에서 바꿀 말을 찾지 못했어요';
+function run(){
  const text=inp.value.trim();if(!text){inp.focus();return}
  const s=src.value,d=dst.value;
- aiNote('');
- if(s===d){stages=null;stageBtn();showDet(null);showRes({result:text,changes:[],subtext:'원래 말투와 바꿀 말투가 같아요.',warn:''},'');return}
+ if(s===d){showDet(null);showRes({result:text,changes:[],subtext:'원래 말투와 바꿀 말투가 같아요.',warn:''},'');return}
  const dres=dictTranslate(text,s,d);
  showDet(s==='auto'?dres.det:null);
- stages={dict:dres,ai:null,showing:'dict',aiLabel:''};stageBtn();
  showRes(dres,dictLabel(dres));
- if($('#donly').checked){$('#mode').textContent=dictLabel(dres)+' · 사전만 쓰기 (AI 안 씀)';return}
- ctl=new AbortController();setBusy(true);
- const t0=Date.now();let writing=false;
- const wait=()=>{$('#mode').textContent=`${dictLabel(dres)} · 남은 부분을 ${writing?'AI가 쓰는 중':'AI가 번역하는 중'} ${Math.round((Date.now()-t0)/1000)}초 (처음이면 Claude 사용 허락 창이 먼저 떠요)`};
- wait();tick=setInterval(wait,1000);
- try{
-  const ai=await aiTranslate(text,dres.det,d,ctl.signal,()=>{writing=true},dres);
-  const fin=merge(dres,ai);
-  setBusy(false);
-  stages.ai=fin;stages.showing='ai';stages.aiLabel=finalLabel(fin);
-  stageBtn();showRes(fin,stages.aiLabel);
-  if(s==='auto'&&!dres.det.length) showDet([],ai.from);
- }catch(e){
-  setBusy(false);
-  $('#mode').textContent=dictLabel(dres);
-  if(e&&e.code==='cancelled') aiNote('AI 번역을 멈췄어요. 사전으로 바꾼 결과만 보여 드려요.');
-  else aiNote(errMsg(e)+(e&&e.code?` (오류 코드: ${e.code})`:'')+' 지금 보이는 건 사전으로 바꾼 결과뿐이라, 사전에 없는 말은 그대로 남아 있어요.');
- }
 }
 $('#go').onclick=run;
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)) run()});
@@ -2875,38 +2764,6 @@ function renderSaved(){
  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{saved.splice(+b.dataset.del,1);persist();renderSaved()});
 }
 
-/* ---------- 여러 말투 ---------- */
-let mSel=LS.get('sbt.multi',MULTI0.items.map(x=>x.id));if(!Array.isArray(mSel)) mSel=MULTI0.items.map(x=>x.id);
-function renderMPick(){
- $('#mpick').innerHTML=G.filter(g=>g.id!=='std').map(g=>`<button type="button" data-id="${g.id}" aria-pressed="${mSel.includes(g.id)}">${dot(g.id)}${esc(g.name)}</button>`).join('');
- $('#mpick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.id;mSel=mSel.includes(id)?mSel.filter(x=>x!==id):mSel.concat(id);LS.set('sbt.multi',mSel);b.setAttribute('aria-pressed',mSel.includes(id))});
-}
-function renderMulti(items,mode){
- $('#mgrid').innerHTML=items.filter(x=>GI[x.id]).map(x=>`<div class="mc">${gchip(x.id)}<q>${esc(x.text)}</q>${x.note?`<span class="small">${esc(x.note)}</span>`:''}</div>`).join('');
- $('#mmode').textContent=mode;
-}
-$('#mform').onsubmit=async e=>{
- e.preventDefault();const text=$('#min').value.trim();if(!text||!mSel.length) return;
- if($('#donly').checked){$('#mmode').textContent=offClaude?'여러 말투로 보기는 AI로만 만들어서 claude.ai에서 열었을 때만 쓸 수 있어요. 위의 ‘claude.ai에서 AI로 다듬기’ 버튼으로 가 보세요.':'‘사전만 쓰기’가 켜져 있어요. 여러 말투로 보기는 AI로만 만들어서, 끄면 쓸 수 있어요.';return}
- const ids=G.filter(g=>mSel.includes(g.id)).map(g=>g.id),b=$('#mgo');b.disabled=true;b.textContent='바꾸는 중…';
- $('#mmode').textContent='AI가 여러 말투로 바꾸는 중이에요. 30초쯤 걸릴 수 있어요.';
- try{
-  const S=await cap('sample',15000);if(!S) throw {code:'none'};
-  const prompt=`너는 한국어 사회 방언 통역가다. 아래 표준어 문장을 다음 말투들로 각각 바꿔라.
-${ids.map(id=>`${id}: ${GI[id].name} — ${GI[id].desc}`).join('\n')}
-참고 용어(말=뜻): ${refs(ids)}
-뜻과 사실은 그대로 두고, 각 말투를 쓰는 사람이 실제로 할 법하게 쓴다. 희화화·비하·욕설은 쓰지 않는다. note에는 그 말투다운 점을 25자 안팎으로 적는다.
-JSON만 출력: {"items":[{"id":"","text":"","note":""}]}
-문장: """${text}"""`;
-  const v=await askJSON(S,prompt);
-  const items=(v&&Array.isArray(v.items)?v.items:[]).filter(x=>x&&ids.includes(x.id)&&typeof x.text==='string').map(x=>({id:x.id,text:x.text,note:str(x.note)}));
-  if(!items.length) throw {code:'empty'};
-  renderMulti(items,'AI 통역');
- }catch(err){
-  $('#mmode').textContent=errMsg(err)+(err&&err.code?` (오류 코드: ${err.code})`:'');
- }finally{b.disabled=false;b.textContent='여러 말투로 보기'}
-};
-
 /* ---------- 사전 화면 ---------- */
 let dg='',dq='',dsub='';
 function renderDict(){
@@ -2924,8 +2781,9 @@ function renderDict(){
  $('#dn').textContent=`${list.length}개`;
  $('#dl').innerHTML=list.map(d=>{
   const alts=d.pairs?d.pairs.map(p=>p[0]).filter(k=>k!==d.w):[];
-  return `<article class="dc"><div class="dt"><span class="term">${esc(d.w)}</span><button type="button" class="sv" data-id="${esc(d.id)}" aria-pressed="${isSaved(d.id)}">${isSaved(d.id)?'저장됨':'저장'}</button></div><div class="meta">${gchip(d.g)}<span class="tag">${esc(d.t)}</span>${d.c&&d.c!==d.st?`<span class="tag">${esc(d.c)}</span>`:''}${d.st?`<span class="tag${/^공식|자료/.test(d.st)?' ok':''}">${esc(d.st)}</span>`:''}</div><p>${esc(d.m)}</p>${d.s?`<p class="alt">바꿔 쓸 말 <b>${esc(d.s)}</b></p>`:'<p class="small mut">바꿔 쓸 말 없음 · 통역할 때 그대로 두고 AI가 필요하면 풀어 씀</p>'}${alts.length?`<p class="small mut">함께 찾는 표기 · ${esc(alts.join(', '))}</p>`:''}${d.pur||d.pl?`<p class="small">순화어·쉬운 말 · ${esc(d.pur||d.pl)}</p>`:''}${d.rev?`<p class="small mut">표준어에서 바꿀 때 · ${esc(d.rev.replace(/~/g,''))}</p>`:''}${d.u?`<p class="small mut">쓰임 · ${esc(d.u)}</p>`:''}${d.wt===0?'<p class="small mut">흔한 말 · 이 말투의 다른 표현이 함께 있을 때만 바꿔요</p>':d.wt<0?'<p class="small mut">사전에만 실은 말 · 통역할 때는 찾지 않아요</p>':''}${d.o?`<p class="small mut">${d.g==='site'?'원어':d.src==='pdf'?'원래 말':'유래'} · ${esc(d.o)}</p>`:''}${d.warn?`<p class="small" style="color:var(--acc)">${esc(d.warn)}</p>`:''}${d.ex?`<p class="exq">“${esc(d.ex)}”</p>`:''}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}</article>`;
+  return `<article class="dc"><div class="dt"><span class="term">${esc(d.w)}</span><button type="button" class="sv" data-id="${esc(d.id)}" aria-pressed="${isSaved(d.id)}">${isSaved(d.id)?'저장됨':'저장'}</button></div><div class="meta">${gchip(d.g)}<span class="tag">${esc(d.t)}</span>${d.c&&d.c!==d.st?`<span class="tag">${esc(d.c)}</span>`:''}${d.st?`<span class="tag${/^공식|자료/.test(d.st)?' ok':''}">${esc(d.st)}</span>`:''}</div><p>${esc(d.m)}</p>${d.s?`<p class="alt">바꿔 쓸 말 <b>${esc(d.s)}</b></p>`:'<p class="small mut">바꿔 쓸 말 없음 · 통역할 때 그대로 둬요</p>'}${alts.length?`<p class="small mut">함께 찾는 표기 · ${esc(alts.join(', '))}</p>`:''}${d.pur||d.pl?`<p class="small">순화어·쉬운 말 · ${esc(d.pur||d.pl)}</p>`:''}${d.rev?`<p class="small mut">표준어에서 바꿀 때 · ${esc(d.rev.replace(/~/g,''))}</p>`:''}${d.u?`<p class="small mut">쓰임 · ${esc(d.u)}</p>`:''}${d.wt===0?'<p class="small mut">흔한 말 · 이 말투의 다른 표현이 함께 있을 때만 바꿔요</p>':d.wt<0?'<p class="small mut">사전에만 실은 말 · 통역할 때는 찾지 않아요</p>':''}${d.o?`<p class="small mut">${d.g==='site'?'원어':d.src==='pdf'?'원래 말':'유래'} · ${esc(d.o)}</p>`:''}${d.warn?`<p class="small" style="color:var(--acc)">${esc(d.warn)}</p>`:''}${d.ex?`<p class="exq">“${esc(d.ex)}”</p>`:''}${d.ref?`<p class="small mut">출처 · ${esc(d.ref)}</p>`:''}<button type="button" class="fix" data-fix="${esc(d.id)}">고치자고 제안하기</button></article>`;
  }).join('')||'<p class="mut">찾는 말이 없어요.</p>';
+ $('#dl').querySelectorAll('.fix').forEach(b=>b.onclick=()=>{const d=DI[b.dataset.fix];if(d) sugOpen({kind:'고침',g:d.g,w:d.w,s:d.s,m:d.m,ex:d.ex})});
  $('#dl').querySelectorAll('.sv').forEach(b=>b.onclick=()=>{toggleWord(b.dataset.id);const on=isSaved(b.dataset.id);b.setAttribute('aria-pressed',on);b.textContent=on?'저장됨':'저장'});
 }
 $('#dq').addEventListener('input',e=>{dq=e.target.value;renderDict()});
@@ -3079,29 +2937,12 @@ const pair=LS.get('sbt.pair',null),draft=LS.get('sbt.draft','');
 let dst0=LS.get('sbt.dst',null);if(!GI[dst0]&&Array.isArray(pair)) dst0=pair[1];
 const src0=LS.get('sbt.src','auto');
 src.value='auto';dst.value=EX0.dst;inp.value=EX0.text;
-const ex0d=dictTranslate(EX0.text,'auto',EX0.dst),ex0f=merge(ex0d,EX0.ai);
-stages={dict:ex0d,ai:ex0f,showing:'ai',aiLabel:'예시 결과 · '+finalLabel(ex0f)};
-showRes(ex0f,stages.aiLabel);stageBtn();showDet(ex0d.det);
-if(GI[dst0]&&typeof draft==='string'&&draft.trim()&&draft!==EX0.text){dst.value=dst0;if(GI[src0]){src.value=src0;$('#manual').open=true}inp.value=draft;stages=null;stageBtn();showDet(null);$('#mode').textContent='예시 결과 · 입력 칸은 지난번 문장이에요'}
+const ex0d=dictTranslate(EX0.text,'auto',EX0.dst);
+showRes(ex0d,'예시 결과 · '+dictLabel(ex0d));showDet(ex0d.det);
+if(GI[dst0]&&typeof draft==='string'&&draft.trim()&&draft!==EX0.text){dst.value=dst0;if(GI[src0]){src.value=src0;$('#manual').open=true}inp.value=draft;showDet(null);$('#mode').textContent='예시 결과 · 입력 칸은 지난번 문장이에요'}
 descs();exChips();
-/* claude.ai 밖(GitHub Pages 등)에서는 AI를 쓸 수 없으니 ‘사전만 쓰기’를 처음부터 켜 둠 */
+/* claude.ai 안에서는 다른 주소로 보내는 요청이 막혀 있어서, 제안은 깃허브 버전에서 받음 */
 const offClaude=!window.claude&&!/claude/i.test(location.hostname);
-$('#donly').checked=offClaude?LS.get('sbt.donly',true)!==false:LS.get('sbt.donly',false)===true;
-if(offClaude) $('#donly').parentElement.querySelector('.small').textContent='claude.ai 밖에서 열어서 AI를 쓸 수 없어요. 그래서 처음부터 켜 두었어요. 사전에 없는 말은 원문 그대로 남아요.';
-const donlyTip=$('#donly').parentElement.querySelector('.small'),donlyTip0='AI를 부르지 않아 Claude 사용량이 나가지 않아요. 사전에 없는 말은 원문 그대로 남아요.';
-let donlyTouched=false;
-$('#donly').onchange=()=>{donlyTouched=true;LS.set('sbt.donly',$('#donly').checked)};
-/* Claude 연결이 늦게 붙는 경우: 나중에라도 붙으면 원래대로 되돌림 */
-if(offClaude) setTimeout(()=>{if(window.claude){$('#toClaudeBox').hidden=true;if(!donlyTouched){$('#donly').checked=LS.get('sbt.donly',false)===true;donlyTip.textContent=donlyTip0}}},1500);
-/* claude.ai 밖에서는 AI 대신 claude.ai의 통역기로 보내는 버튼 */
-const CLAUDE_URL='https://claude.ai/artifact/27k69wVN9eY7SSVMsNthrS';
-$('#toClaudeBox').hidden=!offClaude;
-$('#toClaude').onclick=async()=>{
- const t=inp.value.trim();let ok=false;
- if(t){try{await navigator.clipboard.writeText(t);ok=true}catch(e){}}
- window.open(CLAUDE_URL,'_blank','noopener');
- $('#toClaudeMsg').textContent=ok?'문장을 복사했어요. 열린 claude.ai 통역기 입력 칸에 붙여 넣고 통역하기를 누르세요.':'열린 claude.ai 통역기에 문장을 넣고 통역하기를 누르세요.';
-};
 /* 문장 비우기 */
 $('#clear').onclick=()=>{inp.value='';LS.set('sbt.draft','');if(src.value==='auto') showDet(null);inp.focus()};
 
@@ -3110,9 +2951,9 @@ const TOUR=[
  {el:'#inpane',t:'바꾸고 싶은 문장을 넣어요',b:()=>'직접 쓰거나, 아래 예문 버튼을 눌러 보세요. ‘문장 비우기’를 누르면 입력 칸을 한 번에 지워요.'},
  {el:'.srcbox',t:'원래 말투는 알아서 찾아요',b:()=>'문장에 든 사전 표현을 보고 어떤 말투인지 알아내요. 여러 말투가 섞여도 괜찮아요. 틀렸다면 아래 ‘원래 말투를 직접 고르기’에서 바꿀 수 있어요.'},
  {el:'label[for=dst]',t:'바꿀 말투를 골라요',b:()=>'표준어로 풀어도 되고, 군대·판교 IT·공문서 말투처럼 다른 말투로 바꿔도 돼요.'},
- {el:'#go',t:'통역하기를 눌러요',b:()=>offClaude?'사전으로 먼저 바꿔요. 여기서는 AI를 쓸 수 없어서, 사전에 없는 말까지 다듬으려면 아래 ‘claude.ai에서 AI로 다듬기’를 누르세요.':'사전으로 먼저 바꾸고, 사전에 없는 말은 AI가 이어서 번역하고 문장을 자연스럽게 다듬어요.'},
- {el:'#out',t:'결과를 확인해요',b:()=>'아래 ‘무엇이 달라졌나’에 바뀐 말마다 뜻과 이유가 나와요. 파란 표시는 사전으로, 주황 표시는 AI가 바꾼 말이에요. 마음에 들면 복사하거나 단어장에 저장하세요.'},
- {el:'.aisw',t:'사전만 쓰기',b:()=>offClaude?'claude.ai 밖이라 처음부터 켜져 있어요. 사전으로만 바꾸고, 사전에 없는 말은 원문 그대로 둬요.':'켜면 AI를 부르지 않아요. Claude 사용량이 나가지 않는 대신, 사전에 없는 말은 원문 그대로 남아요.'},
+ {el:'#go',t:'통역하기를 눌러요',b:()=>'말투 사전에 있는 표현을 찾아 바꿔요. 사전에 없는 말은 원문 그대로 남아요.'},
+ {el:'#out',t:'결과를 확인해요',b:()=>'아래 ‘무엇이 달라졌나’에 바뀐 말마다 뜻과 이유가 나와요. 마음에 들면 복사하거나 단어장에 저장하세요.'},
+ {el:'#sugTr',t:'사전에 없는 말은 알려 주세요',b:()=>'안 바뀐 말이 있거나 풀이가 이상하면 여기서 제안해요. 검토를 거쳐 사전에 들어가면 모두의 통역이 나아져요.'},
  {el:'.tabs',t:'다른 화면도 있어요',b:()=>`‘말투 사전’에서 ${D.length.toLocaleString('ko-KR')}개 표현의 뜻과 출처를 찾아보고, ‘말투 테스트’로 내 말투를 알아보고, ‘말투 퀴즈’로 은어 실력을 겨뤄 보세요. 저장한 통역과 말은 ‘단어장’에 모여요.`}
 ];
 let tourI=-1,tourBack=null;
@@ -3160,21 +3001,126 @@ $('#tour').addEventListener('keydown',e=>{
 });
 addEventListener('resize',tourPlace);addEventListener('scroll',tourPlace,{passive:true});
 
-/* 사전 출처 표시와 깃허브 버전의 dictionary.csv 불러오기 */
+/* ---------- 사전에 말 제안하기 ----------
+   SHEET_API: 구글 시트에 붙인 앱스 스크립트 웹 앱 주소(…/exec).
+   GET은 시트의 ‘사전’ 탭을 CSV로 돌려주고, POST는 제안을 ‘제안’ 탭에 ‘대기’로 쌓음.
+   claude.ai 안에서는 다른 주소로 보내는 요청이 막혀 있어서, 쓴 내용을 들고 깃허브 버전으로 넘어가게 함 */
+const SHEET_API='';
+const GH_URL='https://gim305429.github.io/-/sociolect/';
+const canNet=offClaude&&location.protocol!=='file:'&&typeof fetch==='function';
+function fetchT(url,opt,ms){
+ const c=typeof AbortController==='function'?new AbortController():null;
+ const t=c?setTimeout(()=>c.abort(),ms):0;
+ return fetch(url,Object.assign({},opt,c?{signal:c.signal}:{})).then(r=>{clearTimeout(t);return r},e=>{clearTimeout(t);throw e});
+}
+$('#sG').innerHTML=CATS.map(c=>{const gs=G.filter(g=>g.cat===c&&g.id!=='std');return gs.length?`<optgroup label="${c}">${gs.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('')}</optgroup>`:''}).join('');
+const SUG_ERR={
+ too_many:'짧은 시간에 많이 보냈어요. 10분쯤 뒤에 다시 보내 주세요.',
+ full:'오늘 받을 수 있는 제안이 다 찼어요. 내일 다시 보내 주세요.',
+ busy:'제안이 몰려 있어요. 조금 뒤에 다시 눌러 주세요.',
+ bad_group:'말투를 다시 골라 주세요.',
+ bad_input:'칸을 다시 확인해 주세요. 말과 뜻은 꼭 적어야 해요.',
+ too_long:'너무 길게 적은 칸이 있어요. 줄여서 다시 보내 주세요.'
+};
+let sugOrig=null,sugBack=null,sugBusy=false;
+const sugF=['sW','sM','sS','sEx','sMemo'];
+const clip=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+function sugMsg(t,cls){const m=$('#sugMsg');m.textContent=t||'';m.className='sug-msg'+(cls?' '+cls:'')}
+function sugVals(){
+ const v=id=>$('#'+id).value.trim();
+ return {kind:$('#sKind').value,group:GI[$('#sG').value]?GI[$('#sG').value].name:'',g:$('#sG').value,word:v('sW'),meaning:v('sM'),alt:v('sS'),example:v('sEx'),memo:v('sMemo'),nick:v('sNick')};
+}
+/* claude.ai에서: 쓴 내용을 주소에 담아 깃허브 버전으로 */
+function sugLink(){
+ const v=sugVals(),o={kind:v.kind,g:v.g,w:v.word,m:v.meaning,s:v.alt,ex:v.example,memo:v.memo,nick:v.nick};
+ let u=GH_URL+'?sug='+encodeURIComponent(JSON.stringify(o));
+ if(u.length>6000){o.ex='';o.memo='';u=GH_URL+'?sug='+encodeURIComponent(JSON.stringify(o))}
+ $('#sugGo').href=u;
+}
+function sugKind(){
+ const fix=$('#sKind').value==='고침';
+ $('#sugT').textContent=fix?'고치자고 제안하기':'사전에 말 제안하기';
+ $('#sMemoL').textContent=fix?'무엇이 틀렸나요? 고칠 점이나 출처':'출처나 더 할 말';
+}
+function sugOpen(o,linked){
+ o=o||{};sugBack=document.activeElement;
+ $('#sKind').value=o.kind==='고침'?'고침':'새 말';
+ const g=GI[o.g]&&o.g!=='std'?o.g:'';if(g) $('#sG').value=g;
+ $('#sW').value=clip(o.w,40);$('#sM').value=clip(o.m,300);$('#sS').value=clip(o.s,80);$('#sEx').value=clip(o.ex,200);$('#sMemo').value=clip(o.memo,300);
+ $('#sNick').value=clip(o.nick,20)||LS.get('sbt.nick','')||'';$('#sHp').value='';
+ sugOrig=o.kind==='고침'&&!linked?sugVals():null;
+ sugKind();
+ const inClaude=!offClaude;
+ $('#sugSend').hidden=inClaude;$('#sugGo').hidden=!inClaude;
+ if(inClaude){sugLink();sugMsg('claude.ai 안에서는 제안을 바로 보낼 수 없어요. 다 쓰고 ‘깃허브 버전에서 보내기’를 누르면 쓴 내용을 그대로 가져가서 보낼 수 있어요.')}
+ else if(!SHEET_API) sugMsg('제안 받는 곳(구글 시트)을 연결하는 중이에요. 연결되면 바로 보낼 수 있어요.');
+ else sugMsg('');
+ $('#sug').hidden=false;
+ setTimeout(()=>{const f=o.kind==='고침'?$('#sMemo'):$('#sW').value?$('#sM'):$('#sW');try{f.focus({preventScroll:true})}catch(e){f.focus()}},30);
+}
+function sugClose(){$('#sug').hidden=true;if(sugBack&&sugBack.focus) try{sugBack.focus({preventScroll:true})}catch(e){}}
+$('#sugClose').onclick=sugClose;
+$('#sug').addEventListener('click',e=>{if(e.target===$('#sug')) sugClose()});
+$('#sug').addEventListener('keydown',e=>{if(e.key==='Escape') sugClose()});
+$('#sKind').onchange=()=>{sugKind();sugLink()};
+$('#sugF').addEventListener('input',()=>{if(!offClaude) sugLink()});
+$('#sugF').onsubmit=e=>{
+ e.preventDefault();if(sugBusy) return;
+ const v=sugVals();
+ if(!v.word){sugMsg('말을 적어 주세요.','err');$('#sW').focus();return}
+ if(!v.meaning){sugMsg('뜻을 적어 주세요.','err');$('#sM').focus();return}
+ if(sugOrig&&v.kind==='고침'&&!v.memo&&['word','meaning','alt','example','g'].every(k=>v[k]===sugOrig[k])){sugMsg('무엇을 고치면 좋을지 칸을 바꾸거나 적어 주세요.','err');$('#sMemo').focus();return}
+ if(!offClaude) return;
+ if(!SHEET_API||!canNet){sugMsg('제안 받는 곳(구글 시트)이 아직 연결되지 않았어요. 쓴 내용은 그대로 둘게요.','err');return}
+ const b=$('#sugSend');sugBusy=true;b.disabled=true;b.textContent='보내는 중…';sugMsg('');
+ let cid=LS.get('sbt.cid','');if(!cid){cid=Math.random().toString(36).slice(2)+Date.now().toString(36);LS.set('sbt.cid',cid)}
+ const body=JSON.stringify({kind:v.kind,group:v.group,word:v.word,meaning:v.meaning,alt:v.alt,example:v.example,memo:v.memo,nick:v.nick,cid,hp:$('#sHp').value});
+ fetchT(SHEET_API,{method:'POST',body},20000).then(r=>r.json()).then(j=>{
+  if(!j||!j.ok) throw j||{};
+  LS.set('sbt.nick',v.nick);
+  sugMsg(j.dup?'같은 제안이 이미 들어와 있어요. 그래도 고마워요!':'보냈어요. 검토한 뒤 사전에 넣을게요. 고마워요!','ok');
+  ['sW','sM','sS','sEx','sMemo'].forEach(id=>$('#'+id).value='');sugOrig=null;$('#sKind').value='새 말';sugKind();
+ }).catch(err=>{
+  sugMsg(SUG_ERR[err&&err.error]||'보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 쓴 내용은 그대로 있어요.','err');
+ }).then(()=>{sugBusy=false;b.disabled=false;b.textContent='보내기'});
+};
+$('#sugTr').onclick=()=>{
+ const g=cur&&cur.det&&cur.det[0]||(dst.value!=='std'?dst.value:'');
+ sugOpen({kind:'새 말',g,ex:inp.value.trim().slice(0,200)});
+};
+$('#sugNew').onclick=()=>sugOpen({kind:'새 말',g:dg});
+/* claude.ai에서 넘어온 제안(?sug=…)은 창을 열어 이어 쓰게 함 */
+let sugIn=null;
+try{const q=typeof URLSearchParams==='function'&&new URLSearchParams(location.search).get('sug');if(q){sugIn=JSON.parse(q);if(history.replaceState) history.replaceState(null,'',location.pathname+location.hash)}}catch(e){sugIn=null}
+
+/* 사전 불러오기: 구글 시트(받아 둔 것 먼저) → dictionary.csv → 페이지 안 사전 */
 function dictSrcNote(t){$('#dsrc').textContent=t}
 dictSrcNote(`사전 ${D.length.toLocaleString('ko-KR')}개 · 페이지에 들어 있는 사전`);
-if(offClaude&&location.protocol!=='file:'&&typeof fetch==='function') fetch('dictionary.csv',{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{
- const n=loadCSV(t);
- if(n){dictSrcNote(`사전 ${n.toLocaleString('ko-KR')}개 · dictionary.csv에서 불러옴`);if(document.body.dataset.v==='dict') renderDict();if(typeof renderQuizStart==='function'&&document.body.dataset.v==='quiz') renderQuizStart()}
- else dictSrcNote(`사전 ${D.length.toLocaleString('ko-KR')}개 · dictionary.csv 형식이 맞지 않아 페이지에 들어 있는 사전을 씀`);
-}).catch(()=>{});
+function useCSV(t,from){
+ const n=loadCSV(t);if(!n) return 0;
+ dictSrcNote(`사전 ${n.toLocaleString('ko-KR')}개 · ${from}`);
+ if(document.body.dataset.v==='dict') renderDict();
+ if(typeof renderQuizStart==='function'&&document.body.dataset.v==='quiz'&&!QZ.run) renderQuizStart();
+ return n;
+}
+if(canNet){
+ const fromFile=()=>fetch('dictionary.csv',{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{if(!useCSV(t,'dictionary.csv에서 불러옴')) dictSrcNote(`사전 ${D.length.toLocaleString('ko-KR')}개 · dictionary.csv 형식이 맞지 않아 페이지에 들어 있는 사전을 씀`)}).catch(()=>{});
+ if(SHEET_API){
+  let kept='';try{kept=localStorage.getItem('sbt.sheetcsv')||''}catch(e){}
+  const had=!!kept&&useCSV(kept,'구글 시트 사전(지난번에 받아 둔 것)')>0;
+  fetchT(SHEET_API+'?action=csv',{},15000).then(r=>r.ok?r.text():Promise.reject(r.status)).then(t=>{
+   if(useCSV(t,'구글 시트 사전에서 불러옴')){try{localStorage.setItem('sbt.sheetcsv',t)}catch(e){}}
+   else if(!had) fromFile();
+  }).catch(()=>{if(!had) fromFile()});
+ }else fromFile();
+}
 
-$('#min').value=MULTI0.text;renderMPick();renderMulti(MULTI0.items,'예시 결과예요. 문장을 바꾸고 ‘여러 말투로 보기’를 누르면 새로 만듭니다.');
 persist();showMe();route();
 /* 링크로 새로 들어오거나 새로고침할 때마다 안내를 띄움.
    다른 앱에 갔다 돌아올 때는 페이지가 다시 열리지 않으니 뜨지 않고,
    휴대폰이 메모리를 아끼려고 탭을 내렸다가 다시 띄운 경우(wasDiscarded)도 띄우지 않음 */
-if(!document.wasDiscarded&&document.body.dataset.v==='translate') setTimeout(tourStart,400);
+if(sugIn) setTimeout(()=>sugOpen(sugIn,true),300);
+else if(!document.wasDiscarded&&document.body.dataset.v==='translate') setTimeout(tourStart,400);
 }
 </script>
 </body>
