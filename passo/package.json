@@ -1,0 +1,13 @@
+{
+  "name": "passo-del-lago",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "밤의 고갯길을 달리는 Three.js 타임어택 게임",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/sim.mjs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
