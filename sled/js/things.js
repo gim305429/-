@@ -133,15 +133,15 @@ function ufoGeo() {
 }
 const DANCE = `vec3 dance(vec3 p,float ph){float h=max(p.y-.75,0.),t=uTime+ph,a=max(abs(p.x)-.52,0.)*step(1.,p.y);float g=min(h,1.6);
 p.x+=sin(t*2.1)*.055*h*h+sin(h*1.45-t*6.2)*.17*g;p.z+=cos(h*1.25-t*4.7)*.15*g+sin(t*1.37)*.035*h*h;p.y-=.02*h*h*abs(sin(t*2.1))*1.3;p.y+=a*sin(t*7.3-a*2.2)*.62;p.z+=a*cos(t*5.1+a)*.4;return p;}`;
-function danceGeo(col, col2) {                                // 춤추는 풍선 인형
-  const P = [], c = { c: col, ro: .5, em: .1, sn: 0 }, R = .47, tube = [[.44, .72]]; for (let i = 1; i <= 46; i++) tube.push([R + sin(i * 1.7) * .012, .72 + i * .105]); tube.push([R + .02, 5.6], [R - .02, 5.72]);
-  P.push(part(latG(tube, 26), c));
-  for (const d of [-1, 1]) { const a = latG(Array.from({ length: 19 }, (_, i) => [.17 - i * .003, i * .105]), 14); P.push(part(a, { p: [d * .42, 3.85, 0], r: [0, 0, -d * (HX - .28)], ...c })); for (let i = 0; i < 6; i++) P.push(part(boxG(.05, .5, .012), { p: [d * (2.32 + .05), 4.44, (i - 2.5) * .055], r: [i * .2, 0, -d * 1.3], ...c })); }
+function danceGeo(col, col2, lo) {                                // 춤추는 풍선 인형
+  const P = [], c = { c: col, ro: .5, em: .1, sn: 0 }, R = .47, tube = [[.44, .72]]; for (let i = 1; i <= 46; i += lo ? 3 : 1) tube.push([R + sin(i * 1.7) * .012, .72 + i * .105]); tube.push([R + .02, 5.6], [R - .02, 5.72]);
+  P.push(part(latG(tube, lo ? 12 : 26), c));
+  for (const d of [-1, 1]) { const a = latG(Array.from({ length: lo ? 7 : 19 }, (_, i) => [.17 - i * (lo ? .009 : .003), i * (lo ? .315 : .105)]), lo ? 6 : 14); P.push(part(a, { p: [d * .42, 3.85, 0], r: [0, 0, -d * (HX - .28)], ...c })); for (let i = 0; i < 6; i++) P.push(part(boxG(.05, .5, .012), { p: [d * (2.32 + .05), 4.44, (i - 2.5) * .055], r: [i * .2, 0, -d * 1.3], ...c })); }
   for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * PI; P.push(part(boxG(.11, .62, .012), { p: [sin(a) * (R + .06), 5.98, cos(a) * (R + .06)], r: [cos(a) * .3, a, 0], c: i % 2 ? col : col2, ro: .5, em: .1, sn: 0 })); }
-  for (const d of [-1, 1]) P.push(part(sphG(.17, 18), { p: [d * .185, 5.1, .4], s: [.85, 1.1, .4], c: '#ffffff', ro: .4, em: .2, sn: 0 }), part(sphG(.085, 14), { p: [d * .17, 5.08, .46], s: [1, 1.2, .4], c: '#0b0b0d', ro: .3, sn: 0 }));
+  for (const d of [-1, 1]) P.push(part(sphG(.17, lo ? 8 : 18), { p: [d * .185, 5.1, .4], s: [.85, 1.1, .4], c: '#ffffff', ro: .4, em: .2, sn: 0 }), part(sphG(.085, lo ? 6 : 14), { p: [d * .17, 5.08, .46], s: [1, 1.2, .4], c: '#0b0b0d', ro: .3, sn: 0 }));
   P.push(part(new THREE.CircleGeometry(.27, 24, PI, PI), { p: [0, 4.78, .485], c: '#0f0d0d', ro: .6, sn: 0 }), part(new THREE.CircleGeometry(.13, 18, 0, PI), { p: [0, 4.53, .495], c: '#e8405a', ro: .5, sn: 0 }));
-  for (const y of [1.5, 2.3, 3.1]) P.push(part(torG(R + .008, .035, PI * 2, 30), { p: [0, y, 0], r: [HX, 0, 0], s: [1, 1, 3], c: col2, ro: .5, em: .1, sn: 0 }));
-  const M = { c: '#1f242b', ro: .5, sn: .5 }; P.push(part(latG([[0, 0], [.62, 0], [.66, .06], [.6, .16], [.56, .55], [.6, .66], [.52, .74], [.44, .74], [.42, .5], [0, .5]], 32), M), part(boxG(.5, .4, .4), { p: [.62, .24, 0], ...M }), part(latG([[0, .02], [.17, .02], [.17, 0]], 20), { p: [.62, .24, .2], r: [HX, 0, 0], c: '#8b959f', ro: .4, me: 1, sn: 0 })); return merge(P);
+  for (const y of [1.5, 2.3, 3.1]) P.push(part(torG(R + .008, .035, PI * 2, lo ? 12 : 30), { p: [0, y, 0], r: [HX, 0, 0], s: [1, 1, 3], c: col2, ro: .5, em: .1, sn: 0 }));
+  const M = { c: '#1f242b', ro: .5, sn: .5 }; P.push(part(latG([[0, 0], [.62, 0], [.66, .06], [.6, .16], [.56, .55], [.6, .66], [.52, .74], [.44, .74], [.42, .5], [0, .5]], lo ? 12 : 32), M), part(boxG(.5, .4, .4), { p: [.62, .24, 0], ...M }), part(latG([[0, .02], [.17, .02], [.17, 0]], 20), { p: [.62, .24, .2], r: [HX, 0, 0], c: '#8b959f', ro: .4, me: 1, sn: 0 })); return merge(P);
 }
 function driftGeo() {                                         // 물체 밑동에 쌓인 눈더미
   const g = new THREE.CircleGeometry(1, 40, 0, PI * 2), rings = 8, seg = 36, P = [], I = []; for (let j = 0; j <= rings; j++) for (let i = 0; i <= seg; i++) { const a = i / seg * 2 * PI, r = j / rings, q = 1 + nz2(cos(a) * 2 + 9, sin(a) * 2) * .22, h = pow(1 - r * r, 1.6) * (1 + nz2(cos(a) * r * 4, sin(a) * r * 4 + 5) * .25) - r * .12; P.push(cos(a) * r * q, h, sin(a) * r * q); }
@@ -156,17 +156,29 @@ function rampGeo() {
 
 /* ---------- 장애물 종류: 충돌 원[좌우, 앞뒤, 반지름, 높이] ---------- */
 const TYPES = {
-  fish: { n: 12, from: 0, need: 1.5, cols: [[0, 0, .95, 2.9]], msg: '초대형 붕어빵에 정면으로 부딪혔어요', near: '붕어빵 냄새만 맡고 통과' },
+  fish: { n: 17, from: 0, need: 1.5, cols: [[0, 0, .95, 2.9]], msg: '초대형 붕어빵에 정면으로 부딪혔어요', near: '붕어빵 냄새만 맡고 통과' },
   piano: { n: 4, from: 0, need: 2, cols: [[0, -.2, 1.15, 1.9], [-.25, -1.7, .9, 1.7]], msg: '그랜드 피아노를 온몸으로 연주했어요', near: '피아노 옆을 스쳤어요' },
   tub: { n: 4, from: 0, need: 1.9, cols: [[-.7, 0, .8, 1.6], [.5, 0, .85, 2]], msg: '목욕 중인 눈사람과 눈이 마주쳤어요', near: '눈사람이 물을 튀겼어요' },
-  dance: { n: 6, from: 0, need: 1.1, cols: [[0, 0, .72, 5]], msg: '춤추는 풍선 인형 품에 안겼어요', near: '풍선 인형과 하이파이브' },
+  dance: { n: 12, from: 0, need: 1.1, cols: [[0, 0, .72, 5]], msg: '춤추는 풍선 인형 품에 안겼어요', near: '풍선 인형과 하이파이브' },
   duck: { n: 4, from: 260, need: 1.8, move: 1, cols: [[0, 0, 1.3, 2.6]], msg: '거대 고무 오리가 비켜 주지 않았어요', near: '오리 꽥! 아슬아슬' },
   penguin: { n: 14, from: 420, need: .9, move: 1, cols: [[0, 0, .42, 1.1]], msg: '길을 건너던 펭귄과 부딪혔어요', near: '펭귄이 깜짝 놀랐어요' },
   ufo: { n: 3, from: 700, need: 2.6, move: 1, cols: [[0, 0, 1.95, 9]], msg: '외계인에게 납치됐어요', near: 'UFO 광선을 피했어요' },
   ball: { n: 3, from: 950, need: 2.3, move: 1, cols: [[0, 0, 1.75, 3.6]], msg: '굴러가던 눈덩이와 한 몸이 됐어요', near: '눈덩이를 앞질렀어요' },
-  ramp: { n: 3, from: 180, need: 2.6, ramp: 1, cols: [] }
+  ramp: { n: 3, from: 180, need: 2.6, ramp: 1, cols: [] },
+  /* 숨은 우주 스테이지 */
+  aster: { space: 1, n: 16, from: 0, need: 2.1, cols: [[0, 0, 1.3, 2.3]], msg: '소행성에 부딪혔어요', near: '소행성을 스쳤어요' },
+  crys: { space: 1, n: 12, from: 0, need: 1.4, cols: [[0, 0, .85, 2.7]], msg: '얼음 결정에 꽂혔어요', near: '얼음 결정을 스쳤어요' },
+  scow: { space: 1, n: 5, from: 0, need: 1.9, move: 1, cols: [[0, 0, 1.0, 2.5]], msg: '우주로 간 젖소와 부딪혔어요', near: '음메. 젖소가 지나갔어요' },
+  sat: { space: 1, n: 4, from: 150, need: 4.1, cols: [[0, 0, .8, 1.9], [1.7, 0, .75, 1.6], [-1.7, 0, .75, 1.6], [3.1, 0, .8, 1.6], [-3.1, 0, .8, 1.6]], msg: '추락한 인공위성을 들이받았어요', near: '태양 전지판을 스쳤어요' },
+  sfish: { space: 1, n: 5, from: 240, need: 2, move: 1, cols: [[0, 0, 1.15, 2.2]], msg: '헤엄치던 우주 붕어빵과 부딪혔어요', near: '우주 붕어빵이 꼬리를 쳤어요' },
+  spen: { space: 1, n: 14, from: 380, need: 1.1, move: 1, cols: [[0, 0, .42, 1.6]], msg: '우주복 입은 펭귄과 부딪혔어요', near: '펭귄이 헬멧 속에서 놀랐어요' },
+  hole: { space: 1, n: 3, from: 520, need: 2.6, cols: [[0, 0, 1.0, 3]], msg: '블랙홀에 빨려 들어갔어요', near: '블랙홀에서 빠져나왔어요' },
+  iramp: { space: 1, n: 3, from: 160, need: 2.6, ramp: 1, cols: [] }
 };
-const pool = {}, POOLALL = [];
+const pool = {}, POOLALL = [], GEO = {};
+function addPools(make) {
+  for (const k in make) { pool[k] = []; for (let i = 0; i < TYPES[k].n; i++) { const g = make[k](i); g.visible = false; g.kind = k; world.add(g); g.prox = []; g.lods = []; g.traverse(m => { if (!m.isMesh) return; m.renderOrder = m.renderOrder || -1; if (m.lo) g.lods.push(m); if (m.castShadow) g.prox.push([castProxy(m, m.lo), m]); }); pool[k].push(g); POOLALL.push(g); } }
+}
 async function buildThings(step) {
   const danceMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rm: 1, key: 'dance', vp: 'uniform float uTime;' + DANCE, vm: 'transformed=dance(transformed,modelMatrix[3].x*1.7);' });
   const danceDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); danceDepth.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;' + DANCE).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=dance(transformed,modelMatrix[3].x*1.7);'); };
@@ -174,7 +186,7 @@ async function buildThings(step) {
   const base = (r, h) => { const m = mesh(drift, dMat); m.scale.set(r, h, r); m.castShadow = false; return m; }, G = {};
   const Q = 2.3, two = (k, f) => { G[k] = f(1); G[k + 'L'] = f(Q); };             // L: 60m 밖과 그림자에만 쓰는 저밀도 버전
   await step('붕어빵 굽는 중'); two('fish', fishGeo); await step('오리 부는 중'); two('duck', duckGeo); await step('펭귄 모으는 중'); two('peng', penguinGeo); await step('피아노 조율 중'); G.piano = pianoGeo(); await step('목욕물 받는 중'); two('tub', tubGeo); await step('눈덩이 굴리는 중'); two('ball', ballGeo); await step('외계인 부르는 중'); G.ufo = ufoGeo(); two('cow', cowGeo);
-  G.dance = [danceGeo('#e8231a', '#ffd21f'), danceGeo('#1c6fe0', '#ffffff'), danceGeo('#ffc414', '#e8231a')]; G.ramp = rampGeo();
+  const DC = [['#e8231a', '#ffd21f'], ['#1c6fe0', '#ffffff'], ['#ffc414', '#e8231a']]; G.dance = DC.map(c => danceGeo(...c)); G.danceL = DC.map(c => danceGeo(...c, 1)); G.ramp = rampGeo();
   const beamM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;varying vec3 n,e;void main(){v=uv;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);e=p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 v;varying vec3 n,e;${GL_MIST}void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.6);float s=.65+.35*sin(v.y*46.+uTime*9.);float k=texture2D(uNz,vec2(v.x*3.,v.y*.6+uTime*.25)).r;gl_FragColor=vec4(vec3(.35,1.,.82)*f*s*(.45+k)*(.5+.75*v.y)*(1.-fogF(length(e))),.0);gl_FragColor.rgb*=.95;}` }); beamM.blending = THREE.CustomBlending; beamM.blendSrc = THREE.OneFactor; beamM.blendDst = THREE.OneFactor;
   const spotM = beamM.clone(); spotM.uniforms = U; spotM.vertexShader = 'varying vec2 v;varying vec3 e;void main(){v=uv*2.-1.;vec4 p=modelViewMatrix*vec4(position,1.);e=p.xyz;gl_Position=projectionMatrix*p;}'; spotM.fragmentShader = `varying vec2 v;varying vec3 e;${GL_MIST}void main(){float r=length(v);float f=smoothstep(1.,.75,r)*(.45+.55*smoothstep(.7,.95,r))*(.8+.2*sin(r*22.-uTime*10.));gl_FragColor=vec4(vec3(.3,1.,.8)*f*.55*(1.-fogF(length(e))),0.);}`;
   const domeM = patch(new THREE.MeshStandardMaterial({ color: '#9fe8e0', roughness: .04, metalness: 0, transparent: true, opacity: .34, envMapIntensity: 1.6 }), { key: 'dome' }); EDGE.domeM = domeM;
@@ -182,12 +194,12 @@ async function buildThings(step) {
     fish: () => { const g = new THREE.Group(), m = mesh(G.fish, objMat, G.fishL); m.scale.setScalar(1.32); m.rotation.set(0, 0, HX); m.position.y = 1.86; const h = new THREE.Group(); h.add(m); g.add(h, base(1.7, .42)); g.body = h; g.tilt = .8; return g; },
     piano: i => { const g = new THREE.Group(), m = mesh(G.piano); m.scale.setScalar(1.5); m.position.y = -.12; m.rotation.set(.05, 0, -.05); const h = new THREE.Group(); h.add(m); g.add(h, base(2.2, .34)); g.body = h; return g; },
     tub: () => { const g = new THREE.Group(), m = mesh(G.tub, objMat, G.tubL); m.scale.setScalar(1.32); m.position.y = -.03; g.add(m, base(1.9, .3)); g.body = m; return g; },
-    dance: i => { const g = new THREE.Group(), m = mesh(G.dance[i % 3], danceMat); m.customDepthMaterial = danceDepth; m.frustumCulled = false; g.body = m; g.tilt = 1; g.add(m, base(1.25, .3)); return g; },
+    dance: i => { const g = new THREE.Group(), m = mesh(G.dance[i % 3], danceMat, G.danceL[i % 3]); m.customDepthMaterial = danceDepth; m.frustumCulled = false; g.body = m; g.tilt = 1; g.add(m, base(1.25, .3)); return g; },
     duck: () => { const g = new THREE.Group(), m = mesh(G.duck, objMat, G.duckL); m.scale.setScalar(1.45); m.position.y = -.16; g.add(m, base(1.75, .24)); g.body = m; return g; },
     penguin: i => { const g = new THREE.Group(), m = mesh(G.peng[i % 3 ? 0 : 1], objMat, G.pengL[i % 3 ? 0 : 1]); m.scale.setScalar(1.12); g.add(m); g.body = m; return g; },
     ball: () => { const g = new THREE.Group(), m = mesh(G.ball, objMat, G.ballL); m.position.y = 1.5; g.add(m); g.body = m; return g; },
     ufo: () => { const g = new THREE.Group(), s = new THREE.Group(), a = mesh(G.ufo[0]), l = mesh(G.ufo[1]), d = new THREE.Mesh(new THREE.SphereGeometry(1.05, 36, 18, 0, PI * 2, 0, HX), domeM), c = mesh(G.cow, objMat, G.cowL); d.position.y = .62; l.castShadow = false; s.add(a, l, d); s.position.y = 8; const h = 8.2, bm = new THREE.Mesh(new THREE.CylinderGeometry(.72, 1.95, h, 48, 1, true), beamM), sp = new THREE.Mesh(new THREE.CircleGeometry(2.05, 48), spotM); bm.position.y = 7.65 - h / 2; sp.rotation.x = -HX; sp.position.y = .1; bm.renderOrder = 6; sp.renderOrder = 3; d.renderOrder = 7; c.scale.setScalar(.95); g.add(s, bm, sp, c); Object.assign(g, { spot: sp, ship: s, lights: l, cow: c, beam: bm }); return g; },
     ramp: () => { const g = new THREE.Group(), m = mesh(G.ramp, dMat), e = RAMP.w - .75, ln = d => Array.from({ length: 9 }, (_, i) => [d * e, pow(i / 8 * .985, 1.55) * RAMP.h - .005, -i / 8 * .985 * RAMP.l]), dye = { c: '#1556c8', ro: .9, sn: .02 }, q = mesh(G.dye = G.dye || merge([part(tubG(ln(1), .05, 24, 6), dye), part(tubG(ln(-1), .05, 24, 6), dye), part(cylG(.06, .06, e * 2, 8), { p: [0, RAMP.h * .977 - .01, -RAMP.l * .985], r: [0, 0, HX], ...dye })])); q.castShadow = false; g.add(m, q); for (const d of [-1, 1]) { const f = mesh(EDGE.pole.geometry); f.position.set(d * (RAMP.w + .1), .9, -RAMP.l + .1); g.add(f); } return g; }
   };
-  for (const k in TYPES) { pool[k] = []; for (let i = 0; i < TYPES[k].n; i++) { const g = make[k](i); g.visible = false; g.kind = k; world.add(g); g.prox = []; g.lods = []; g.traverse(m => { if (!m.isMesh) return; m.renderOrder = m.renderOrder || -1; if (m.lo) g.lods.push(m); if (m.castShadow) g.prox.push([castProxy(m, m.lo), m]); }); pool[k].push(g); POOLALL.push(g); } }
+  addPools(make); Object.assign(GEO, G);
 }

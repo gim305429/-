@@ -2,11 +2,12 @@
 /* 하늘, 산맥, 끝없는 설원, 숲, 시간대 변화 */
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), COL = h => new THREE.Color(h);
 const SL = .27, HALF = 11.5, CH = 40, NC = 15;          // 경사, 슬로프 반폭, 지형 조각 길이, 조각 수
+const STG = { space: false, lim: 11.5, hw: .3, g: 18, ac: .3, inn: 9.95, off: 0 };   // 지금 스테이지의 규칙(좌우 한계, 충돌 폭, 중력, 공중 조종, 가장자리 안쪽, 코스 위치)
 const O = { s: 0 };                                      // 떠다니는 원점(무한 거리에서도 정밀도 유지)
 const U = {                                              // 모든 셰이더가 공유하는 유니폼
   uTime: { value: 0 }, uSun: { value: V3(0, 1, 0) }, uSunV: { value: V3(0, 1, 0) }, uSunE: { value: COL('#fff') }, uAmbE: { value: COL('#88a') },
   uMist: { value: COL('#ddd') }, uGlow: { value: COL('#fa8') }, uZen: { value: COL('#36c') }, uHor: { value: COL('#eee') }, uStar: { value: 0 }, uAur: { value: 0 }, uDisc: { value: 1 },
-  uNz: { value: null }, uBgP: { value: new THREE.Matrix4() }, uUpV: { value: V3(0, 1, 0) }, uFog: { value: 1 }
+  uNz: { value: null }, uBgP: { value: new THREE.Matrix4() }, uUpV: { value: V3(0, 1, 0) }, uFog: { value: 1 }, uDust: { value: 1 }
 };
 const GL_MIST = `
 uniform vec3 uMist,uGlow,uSunV,uSun,uSunE,uAmbE,uUpV;uniform float uTime,uFog;uniform sampler2D uNz;
@@ -31,7 +32,7 @@ function patch(m, o = {}) {
     Object.assign(sh.uniforms, U, o.u || {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vOP;${o.rm ? 'attribute vec4 rm;varying vec4 vRM;' : ''}${o.vp || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOP=position;${o.rm ? 'vRM=rm;' : ''}${o.vm || ''}`);
-    let f = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOP;${o.rm ? 'varying vec4 vRM;' : ''}${GL_MIST}
+    let f = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOP;${o.rm ? 'varying vec4 vRM;uniform float uDust;' : ''}${GL_MIST}
 float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec3 bmp(vec3 N,vec3 P,float h){vec3 a=dFdx(P),b=dFdy(P),r1=cross(b,N),r2=cross(N,a);float d=dot(a,r1);return normalize(abs(d)*N-sign(d)*(dFdx(h)*r1+dFdy(h)*r2));}
@@ -41,7 +42,7 @@ roughnessFactor=vRM.x;metalnessFactor=vRM.y;
 {float vz=length(vViewPosition),dt=smoothstep(26.,5.,vz);vec3 q=vOP*uDet;
  float h=0.;if(dt>0.)h=(n3(q*46.)*.6+n3(q*110.)*.4)*.0035*vRM.x*dt/uDet;normal=bmp(normal,-vViewPosition,h);
  float n=n3(q*9.)*.6+n3(q*31.)*.4;roughnessFactor=clamp(roughnessFactor+(n-.5)*.22,.05,1.);diffuseColor.rgb*=.9+.2*n;
- float up=dot(normal,uUpV),sn=smoothstep(.62-vRM.w*.42,.8-vRM.w*.34,up+(n-.5)*.5)*step(.02,vRM.w);
+ float up=dot(normal,uUpV),sn=smoothstep(.62-vRM.w*.42,.8-vRM.w*.34,up+(n-.5)*.5)*step(.02,vRM.w)*uDust;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.98),sn);roughnessFactor=mix(roughnessFactor,.85,sn);metalnessFactor*=1.-sn;totalEmissiveRadiance+=vColor*vRM.z*(1.-sn);}
 ${o.fm || ''}`); else if (o.fm) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.fm);
     if (o.rm) sh.uniforms.uDet = { value: o.det || 1 }, f = f.replace('varying vec4 vRM;', 'varying vec4 vRM;uniform float uDet;');
@@ -155,14 +156,14 @@ void main(){vec3 N=normalize(vN);if(N.y<0.)N=-N;float r=length(vW);vec3 d=vW/r;
 }
 
 /* ---------- 지형 ---------- */
-const cx = s => { const k = sst(60, 320, s); return k ? k * (nz1(s / 190, 3) * 30 + nz1(s / 83, 7) * 6) : 0; };
-const und = s => { const k = sst(30, 220, s); return k ? k * (nz1(s / 64, 11) * 1.8 + nz1(s / 27, 12) * .3) : 0; };
+const cx = s => { const k = sst(60, 320, s), q = s + STG.off; return k ? k * (nz1(q / 190, 3) * 30 + nz1(q / 83, 7) * 6) : 0; };
+const und = s => { const k = sst(30, 220, s), q = s + STG.off; return k ? k * (nz1(q / 64, 11) * 1.8 + nz1(q / 27, 12) * .3) : 0; };
 function Hc(x, s, c, b) {
   const a = abs(x - c), o = sst(11, 19, a); let h = b + nz2(x / 5, s / 7) * .05 + nz2(x / 13, s / 15) * .15;
   if (o > 0) { h += o * (1.25 + nz2(x / 6 + 40, s / 6) * .42 + nz2(x / 2.3, s / 2.3) * .09); const q = max(0, a - 17) / 150; h += pow(q, 1.45) * 66 + nz2(x / 38, s / 44) * 6 * sst(20, 70, a); }
   return h;
 }
-const Hrel = (x, s) => Hc(x, s, cx(s), und(s));               // 기본 경사를 뺀 높이
+const Hrel = (x, s) => STG.space ? Hice(x - cx(s)) + und(s) : Hc(x, s, cx(s), und(s));               // 기본 경사를 뺀 높이
 const Yo = s => -SL * (s - O.s);                               // 원점 기준 기본 경사 높이
 const gy = (x, s) => Hrel(x, s) + Yo(s);
 const world = new THREE.Scene(), chunks = [], GX = 78, GS = CH;
@@ -199,11 +200,11 @@ const uCol = i => { const t = i / GX * 2 - 1; return t * (14 + 158 * pow(abs(t),
 /* 지형 조각 채우기: 한 줄씩 진행해서 여러 프레임에 나눌 수 있다 */
 const _rowT = [];
 function* fillChunk(ch, idx) {
-  const s0 = idx * CH, R = rng(idx * 7919 + 13), G3 = ch.mesh.geometry.attributes, P = G3.position.array, N = G3.normal.array, S = G3.su.array, nx = GX + 1, trees = [], cols = [];
+  const s0 = idx * CH, R = rng(idx * 7919 + 13), G3 = ch.mesh.geometry.attributes, P = G3.position.array, N = G3.normal.array, S = G3.su.array, nx = GX + 1, trees = [];
   for (let i = 0; i < 92; i++) {
     const side = R() < .5 ? -1 : 1, a = 14.6 + pow(R(), 1.55) * 118, s = s0 + R() * CH, sc = lerp(.5, 1.32, pow(R(), .8)) * (a < 19 ? .8 : 1), v = floor(R() * 3), ry = R() * 6.28;
     if (s < 26 && a < 24 || nz2(a * side / 17 + 9, s / 21) < -.18 && a < 80) continue; const x = cx(s) + side * a;
-    trees.push({ x, s, y: Hrel(x, s) - SL * (s - s0), sc, v, ry, t: R(), d: 0 }); if (a < 23) cols.push({ s, x, r: .34 * sc + .1 });
+    trees.push({ x, s, y: Hrel(x, s) - SL * (s - s0), sc, v, ry, t: R(), d: 0 });
   }
   const near = trees.filter(t => abs(t.x - cx(t.s)) < 70); yield;
   for (let j = 0; j <= GS; j++) {
@@ -216,12 +217,12 @@ function* fillChunk(ch, idx) {
     }
     yield;
   }
-  G3.position.needsUpdate = G3.normal.needsUpdate = G3.su.needsUpdate = true; ch.mesh.geometry.boundingSphere.center.x = cx(s0 + 20); ch.trees = trees; ch.cols = cols; ch.idx = idx; ch.mesh.visible = true;
+  G3.position.needsUpdate = G3.normal.needsUpdate = G3.su.needsUpdate = true; ch.mesh.geometry.boundingSphere.center.x = cx(s0 + 20); ch.trees = trees; ch.idx = idx; ch.mesh.visible = true;
 }
 const JOB = { it: null };
 function updateChunks(s, all, dt = .016) {
   const a = floor(s / CH) - 1; if (all) JOB.it = null;
-  const next = () => { for (let i = a; i <= a + NC; i++) { let has = false; for (const c of chunks) if (c.idx === i) { has = true; break; } if (has) continue; for (const c of chunks) if (c.idx < a || c.idx > a + NC) { c.idx = -99; c.mesh.visible = false; c.trees = []; c.cols = []; return JOB.it = fillChunk(c, i); } } return null; };
+  const next = () => { for (let i = a; i <= a + NC; i++) { let has = false; for (const c of chunks) if (c.idx === i) { has = true; break; } if (has) continue; for (const c of chunks) if (c.idx < a || c.idx > a + NC) { c.idx = -99; c.mesh.visible = false; c.trees = []; return JOB.it = fillChunk(c, i); } } return null; };
   if (all) while (next()) while (!JOB.it.next().done); else if (JOB.it || next()) for (let n = clamp(ceil(dt * 260), 3, 42); n--;) if (JOB.it.next().done) { JOB.it = null; break; }
   if (all) JOB.it = null; chunks.sort((p, q) => p.idx - q.idx);
   for (const c of chunks) c.mesh.position.set(0, Yo(c.idx * CH), -(c.idx * CH - O.s));
@@ -310,13 +311,33 @@ function updateForest(cs, cxp, R2, fr) {
 }
 
 /* 슬로프 가장자리 깃대와 바위 */
-const EDGE = {};
+const EDGE = {}, FENCE = { u: 12, st: 18, key: null, hit: { value: new THREE.Vector3() } };
+const poleAt = (k, d) => { const S = k * FENCE.st + (d > 0 ? 0 : 9); return { S, x: cx(S) + d * FENCE.u, rx: h2(k, d + 9) * .12 - .06, rz: h2(k, d + 3) * .14 - .07 }; };
+/* 봉과 봉 사이에 두른 안전띠. 멀어도 보이도록 화면에서 너무 얇아지지 않게 한다 */
+function buildFence() {
+  const sp = 26, seg = 9, n = 2 * 2 * (sp * seg + 1) * 2, g = new THREE.BufferGeometry(), I = []; FENCE.sp = sp; FENCE.seg = seg;
+  for (const [k, c] of [['position', 3], ['normal', 3], ['fa', 3]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * c), c).setUsage(THREE.DynamicDrawUsage));
+  for (let r = 0; r < 4; r++) for (let i = 0; i < sp * seg; i++) { const k = (r * (sp * seg + 1) + i) * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(I);
+  const m = FENCE.m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ roughness: .5, side: THREE.DoubleSide }), { key: 'fence', u: { uHit: FENCE.hit }, vp: 'attribute vec3 fa;varying vec3 vF;uniform vec3 uHit;uniform float uTime;',
+    vm: 'vF=fa;{float dd=-(modelViewMatrix*vec4(position,1.)).z;transformed.y+=fa.x*(max(1.,dd*.024)-1.);float w=(position.z-uHit.y)/3.5;transformed.x+=uHit.x*exp(-w*w)*uHit.z;transformed.x+=sin(uTime*2.3+fa.y*.7)*.02;}', fp: 'varying vec3 vF;',
+    fm: '{float q=vF.y/1.5,f=fract(q),w=fwidth(q)*.7+.001;float st=smoothstep(0.,w,f)*(1.-smoothstep(.62,.62+w,f));st=mix(st,.62,smoothstep(.25,.8,w));diffuseColor.rgb=mix(vec3(.93,.94,.95),vec3(.95,.09,.015),vF.z>.5?1.:st);}', fl: 'outgoingLight+=diffuseColor.rgb*(uSunE*.09+uAmbE*.3);' }));
+  m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = -1; world.add(m); FENCE.sh = castProxy(m);
+}
+function updateFence(s, dt) {
+  const { sp, seg, st, m, hit } = FENCE, k0 = floor(s / st) - 1, A = k0 * st, key = k0 + STG.off; m.position.set(0, Yo(A), -(A - O.s)); m.updateMatrixWorld(); hit.value.z *= exp(-4 * dt); if (hit.value.z > .001) hit.value.x = (hit.value.x < 0 ? -1 : 1) * abs(sin((FENCE.ht = (FENCE.ht || 0) + dt) * 34)) * .5; if (FENCE.key === key) return; FENCE.key = key;
+  const P = m.geometry.attributes.position.array, N = m.geometry.attributes.normal.array, F = m.geometry.attributes.fa.array; let i = 0; const rows = [];
+  for (const d of [-1, 1]) { const line = []; for (let k = 0; k < sp; k++) { const a = poleAt(k0 + k, d), b = poleAt(k0 + k + 1, d); for (let j = 0; j < seg + (k === sp - 1 ? 1 : 0); j++) { const t = j / seg, S = lerp(a.S, b.S, t), x = cx(S) + d * FENCE.u; line.push([x, Hrel(x, S) - SL * (S - A), S, t, lerp(a.rz, b.rz, t), lerp(a.rx, b.rx, t)]); } } rows.push([d, line]); }
+  for (const [y0, w, solid] of [[1.0, .17, 0], [.52, .09, 1]]) for (const [d, line] of rows) for (const [x, y, S, t, rz, rx] of line) for (const o of [-1, 1]) { const h = y0 - .1 * 4 * t * (1 - t) * (solid ? .7 : 1); P[i * 3] = x - rz * h - d * .035; P[i * 3 + 1] = y + h + o * w / 2; P[i * 3 + 2] = -(S - A) + rx * h; N[i * 3] = -d * .92; N[i * 3 + 1] = .3; N[i * 3 + 2] = .25; F[i * 3] = o * w / 2; F[i * 3 + 1] = S % 720; F[i * 3 + 2] = solid; i++; }
+  for (const k of ['position', 'normal', 'fa']) m.geometry.attributes[k].needsUpdate = true;
+}
+function bumpFence(sd, s, f) { FENCE.hit.value.set(sd, -(s - (floor(s / FENCE.st) - 1) * FENCE.st), clamp(f, .3, 1)); FENCE.ht = 0; }
 function buildEdge() {
   const pole = merge([part(cylG(.022, .026, 1.5, 8), { p: [0, .6, 0], c: '#15181d', ro: .5, sn: .1 }), part(cylG(.045, .045, .42, 10), { p: [0, 1.38, 0], c: '#ff3d12', ro: .5, sn: .2, em: .12 }), part(sphG(.055, 10), { p: [0, 1.6, 0], c: '#f3f7fb', ro: .8 })]);
   const rockG = q => sdfGeo((x, y, z) => ell(x, y, z, 0, .1, 0, 1, .72, .85) + nz3(x * 1.6 + 5, y * 1.6, z * 1.6) * .3 + nz3(x * 4, y * 4, z * 4) * .09 + abs(nz3(x * 2.4, y * 5, z * 2.4)) * .1, [-1.6, -.5, -1.5, 1.6, 1.4, 1.5], .075, (x, y, z) => [mixc(lin('#4c4a49'), lin('#7d766e'), nz3(x * 3, y * 7, z * 3) * .5 + .5), .92, 0, 0, 1], 1, q);
   const lo = rockG(2.4); for (const [k, g, sg, n] of [['pole', pole, pole, 64], ['rock', rockG(1), lo, 60], ['rockF', lo, lo, 60]]) { const m = new THREE.InstancedMesh(g, objMat, n), h = new THREE.InstancedMesh(sg, PROX, n); m.receiveShadow = h.castShadow = true; m.frustumCulled = h.frustumCulled = false; h.instanceMatrix = m.instanceMatrix; m.renderOrder = -1; world.add(m); SH.add(h); EDGE[k] = m; m.sh = h; }
+  buildFence();
 }
 function updateEdge(s) {
-  let n = 0; const st = 18; for (let k = floor(s / st) - 1; k < floor(s / st) + 24; k++) for (const d of [-1, 1]) { const S = k * st + (d > 0 ? 0 : 9), x = cx(S) + d * 12.4; _m.compose(_p.set(x, gy(x, S), -(S - O.s)), _q.setFromEuler(_e.set(h2(k, d + 9) * .2 - .1, 0, h2(k, d + 3) * .24 - .12)), _s.set(1, 1, 1)); EDGE.pole.setMatrixAt(n++, _m); } EDGE.pole.count = n; EDGE.pole.sh.count = min(n, 20); EDGE.pole.instanceMatrix.needsUpdate = true;
+  let n = 0; const st = 18; for (let k = floor(s / st) - 1; k < floor(s / st) + 24; k++) for (const d of [-1, 1]) { const { S, x, rx, rz } = poleAt(k, d); _m.compose(_p.set(x, gy(x, S), -(S - O.s)), _q.setFromEuler(_e.set(rx, 0, rz)), _s.set(1, 1, 1)); EDGE.pole.setMatrixAt(n++, _m); } EDGE.pole.count = n; EDGE.pole.sh.count = min(n, 20); EDGE.pole.instanceMatrix.needsUpdate = true;
   n = 0; let nf = 0; for (let k = floor(s / 7) - 2; k < floor(s / 7) + 45; k++) { const d = h2(k, 91) < .5 ? -1 : 1, S = k * 7 + h2(k, 92) * 7, a = 16.5 + pow(h2(k, 93), 1.6) * 42, x = cx(S) + d * a, z = .5 + h2(k, 94) * 1.5; if (h2(k, 97) < .35) continue; _m.compose(_p.set(x, gy(x, S) - .1, -(S - O.s)), _q.setFromEuler(_e.set(0, h2(k, 95) * 6.28, 0)), _s.set(z, z * .9, z * (.7 + h2(k, 96) * .6))); S - s < 48 ? EDGE.rock.setMatrixAt(n++, _m) : EDGE.rockF.setMatrixAt(nf++, _m); } for (const [m, c] of [[EDGE.rock, n], [EDGE.rockF, nf]]) { m.count = c; m.instanceMatrix.needsUpdate = true; } EDGE.rock.sh.count = n; EDGE.rockF.sh.count = min(nf, 16);
 }

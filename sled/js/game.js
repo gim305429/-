@@ -2,8 +2,8 @@
 /* 물리, 장애물 배치, 카메라, 화면 표시 */
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, coarse = matchMedia('(pointer:coarse)').matches;
 const store = { get: k => { try { return localStorage.getItem('sled.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('sled.' + k, v); } catch { } } };
-const G = { mode: 'load', t: 0, best: +store.get('best') || 0, q: 1, loop: true }, P = {}, IN = { l: 0, r: 0, st: 0, drag: null };
-const GRAV = 18, vAcc = v => .5 * exp(-(v - 11) / 42) + .16;      // 가속은 줄어들어도 절대 0이 되지 않는다
+const G = { mode: 'load', t: 0, best: +store.get('best') || 0, best2: +store.get('best2') || 0, seq: '', q: 1, loop: true }, P = {}, IN = { l: 0, r: 0, st: 0, drag: null };
+const vAcc = v => .5 * exp(-(v - 11) / 42) + .16;      // 가속은 줄어들어도 절대 0이 되지 않는다
 const VT = []; { let v = 11, s = 0, n = 0; while (n < 900) { if (s >= n * 50) { VT.push(v); n++; } const dt = .05; s += v * dt; v += vAcc(v) * dt; } }
 const vAt = s => VT[min(VT.length - 1, max(0, floor(s / 50)))];
 
@@ -15,46 +15,51 @@ const GEN = { act: [], next: 0, safe: 0, last: '', q: [], R: Math.random };
 const free = k => pool[k].find(g => !g.visible);
 function put(k, s, u, o = {}) { const g = free(k); if (!g) return null; g.visible = true; if (g.beam) g.beam.visible = g.spot.visible = true; const a = { k, g, s, u, u0: u, t: 0, ph: GEN.R() * 6.28, rot: o.rot === undefined ? 0 : o.rot, ...o }; g.rotation.set(0, 0, 0); g.scale.setScalar(1); GEN.act.push(a); return a; }
 function resetGen() {
-  for (const a of GEN.act) a.g.visible = false; GEN.act.length = 0; GEN.safe = 0; GEN.last = ''; GEN.q.length = 0; const r = GEN.R;
-  put('dance', 62, -5.6); put('dance', 62, 5.6); put('fish', 104, 4.4, { rot: -.5 }); put('fish', 108, 8.3, { rot: .35 }); put('piano', 146, -5.2, { rot: -.45 }); put('tub', 186, 3.4, { rot: .3 }); put('dance', 190, -8.6); GEN.next = 232; GEN.safe = -3;
+  for (const a of GEN.act) a.g.visible = false; GEN.act.length = 0; GEN.safe = 0; GEN.last = ''; GEN.q.length = 0; if (STG.space) return resetSpaceGen();
+  put('dance', 62, -5.6); put('dance', 62, 5.6); put('fish', 104, 4.4, { rot: -.5 }); put('fish', 108, 8.3, { rot: .35 }); put('piano', 146, -5.2, { rot: -.45 }); put('tub', 186, 3.4, { rot: .3 }); put('dance', 190, -8.6);
+  put('dance', 126, 10.9); put('fish', 150, 10.7, { rot: -.3 }); put('dance', 120, -10.9); put('fish', 172, -10.7, { rot: .3 }); put('dance', 206, 10.9); GEN.next = 232; GEN.safe = -3; GEN.open = { '-1': 0, 1: 0 };
 }
 function spawnRow(s) {
-  const r = GEN.R, d = 1 - exp(-s / 2600), v = vAt(s), half = lerp(2.7, 1.75, d), tgap = lerp(1.75, .72, d) * lerp(.85, 1.2, r()), gap = max(20, v * tgap);
-  const latV = (8 + v * .2) * .5, sh = min(11, latV * tgap); GEN.safe = clamp(GEN.safe + (r() * 2 - 1) * sh, -8.4, 8.4); const S = GEN.safe, L = S - half + HALF, Rm = HALF - (S + half);      // 양쪽 남는 폭
-  const ok = Object.keys(TYPES).filter(k => TYPES[k].from <= s && free(k) && !TYPES[k].ramp && k !== GEN.last), pick = () => ok[floor(r() * ok.length)], any = [];
+  const r = GEN.R, d = 1 - exp(-s / 2600), v = vAt(s), half = lerp(2.7, 1.75, d) + STG.hw - .3, sp = STG.space ? 1 : undefined, tgap = lerp(1.75, .72, d) * lerp(.85, 1.2, r()), gap = max(20, v * tgap);
+  const latV = (8 + v * .2) * .5, sh = min(11, latV * tgap); const far = STG.inn - half - .05, n0 = GEN.act.length; GEN.safe = clamp(GEN.safe + (r() * 2 - 1) * sh, -far, far); const S = GEN.safe, L = S - half + HALF, Rm = HALF - (S + half);      // 양쪽 남는 폭
+  const ok = Object.keys(TYPES).filter(k => TYPES[k].space === sp && TYPES[k].from <= s && free(k) && !TYPES[k].ramp && k !== GEN.last), pick = () => ok[floor(r() * ok.length)], any = [];
   const sideOf = need => { const a = L > need * 2, b = Rm > need * 2; if (!a && !b) return 0; return a && b ? (r() < L / (L + Rm) ? -1 : 1) : a ? -1 : 1; }, range = (sd, need) => sd < 0 ? [-HALF + need * .6, S - half - need] : [S + half + need, HALF - need * .6];
   const place = (k, sd, ds = 0) => {
     const T = TYPES[k], [a, b] = range(sd, T.need); if (b < a) return false;
     if (T.move) {
-      if (k === 'penguin') { const n = 3 + floor(r() * 3), dir = r() < .5 ? -1 : 1, w = 1.6 + r() * 1.4; for (let i = 0; i < n; i++) put(k, s + ds + (r() - .5) * .8, 0, { lo: a, hi: b, w, dir, ph: i * 1.35 }); }
+      if (k === 'penguin' || k === 'spen') { const n = 3 + floor(r() * 3), dir = r() < .5 ? -1 : 1, w = 1.6 + r() * 1.4; for (let i = 0; i < n; i++) put(k, s + ds + (r() - .5) * .8, 0, { lo: a, hi: b, w, dir, ph: i * 1.35 }); }
       else put(k, s + ds, lerp(a, b, r()), { lo: a, hi: b, w: k === 'ufo' ? .75 + d * .5 : k === 'ball' ? .5 : .6 + d * .5, run: 0, s0: s + ds, D: v * 1.3 }); return true;
     }
     put(k, s + ds, lerp(a, b, r() < .6 ? (sd < 0 ? 1 - r() * .35 : r() * .35) : r()), { rot: k === 'fish' ? (r() - .5) * 1.5 : k === 'dance' ? (r() - .5) * .8 : (r() - .5) * 1.4 }); return true;
   };
   const roll = r(); let extra = 0;
-  if (s > 180 && roll < .11 && free('ramp') && GEN.last !== 'ramp') {                    // 점프대 + 그 너머의 장애물
-    put('ramp', s, S); const land = s + RAMP.l + v * .55; const k = pick(); if (k && k !== 'ufo' && k !== 'dance') { const sd = sideOf(TYPES[k].need); if (sd) place(k, sd, RAMP.l + 6); } GEN.last = 'ramp'; extra = v * .5;
+  const rk = sp ? 'iramp' : 'ramp', wk = sp ? 'aster' : 'fish', fk = sp ? 'crys' : 'dance';
+  if (s > 180 && roll < .11 && free(rk) && GEN.last !== rk) {                    // 점프대 + 그 너머의 장애물
+    put(rk, s, S); const k = pick(); if (k && k !== 'ufo' && k !== 'dance' && k !== 'hole' && k !== 'crys') { const sd = sideOf(TYPES[k].need); if (sd) place(k, sd, RAMP.l + 6); } GEN.last = rk; extra = v * (sp ? .8 : .5);
   } else if (roll < .3 && s > 120) {                                                     // 붕어빵 울타리
-    for (let u = -HALF + .8 + r() * 1.5; u < HALF - .6; u += 3.1 + r() * .8) if (abs(u - S) > half + 1.25) put('fish', s + (r() - .5) * 1.6, u, { rot: (r() - .5) * .7 }); GEN.last = 'fish';
+    for (let u = -HALF + .8 + r() * 1.5; u < HALF - .6; u += (sp ? 3.9 : 3.1) + r() * .8) if (abs(u - S) > half + (sp ? 1.45 : 1.25)) put(wk, s + (r() - .5) * 1.6, u, { rot: (r() - .5) * .7 }); GEN.last = wk;
   } else {
     const n = 1 + (r() < .35 + d * .6 ? 1 : 0) + (r() < d * .55 ? 1 : 0); let used = [];
     for (let i = 0; i < n; i++) { const k = pick(); if (!k) break; let sd = sideOf(TYPES[k].need); if (used.includes(sd)) sd = -sd; if (!sd || used.includes(sd)) continue; const T = TYPES[k], [a, b] = range(sd, T.need); if (b < a) continue; if (k === 'ball') { if (i) continue; extra = v * 1.3; } if (place(k, sd, i * 2.5)) { used.push(sd); any.push(k); GEN.last = k; } }
-    if (!any.length) { const sd = L > Rm ? -1 : 1; if (free('dance')) place('dance', sd); }
+    if (!any.length) { const sd = L > Rm ? -1 : 1; if (free(fk)) place(fk, sd); }
   }
+  /* 가장자리에 붙어 가는 길이 연달아 비지 않게 막는다 */
+  for (const sd of [-1, 1]) { const u = sd * STG.lim, shut = GEN.act.slice(n0).some(a => !TYPES[a.k].move && TYPES[a.k].cols.some(c => abs(a.u + c[0] - u) < c[2] + STG.hw)); if (shut) GEN.open[sd] = 0; else if (++GEN.open[sd] > 1 || r() < .55) { const k = STG.space ? 'crys' : free('dance') && r() < .6 ? 'dance' : 'fish'; if (put(k, s + (r() - .5) * 2, sd * (k === 'dance' ? 10.95 : k === 'fish' ? 10.75 : 10.85), { rot: (r() - .5) * .6 })) GEN.open[sd] = 0; } }
   GEN.next = s + gap + extra;
 }
 function updateThings(dt, t) {
   for (let i = GEN.act.length - 1; i >= 0; i--) {
     const a = GEN.act[i], g = a.g, T = TYPES[a.k]; if (a.s < P.s - 16 && !a.hold) { g.visible = false; GEN.act.splice(i, 1); continue; }
     if (a.s > P.s + 480) { g.visible = false; continue; } g.visible = true; { const lo = a.s - P.s > 60; for (const m of g.lods) m.geometry = lo ? m.lo : m.hi; } a.t += dt; let ry = a.rot, rz = 0, lift = 0;
-    if (a.k === 'penguin') { const span = max(.1, a.hi - a.lo), q = (a.t * a.w + a.ph) % (span * 2), f = q < span ? q : span * 2 - q; if (!a.fly) { a.u = a.lo + f; ry = (q < span ? 1 : -1) * HX; g.body.rotation.z = sin(a.t * 9 + a.ph * 5) * .17; g.body.position.y = abs(sin(a.t * 9 + a.ph * 5)) * .05; } }
+    if (T.space) [ry, rz] = spaceThing(a, g, dt, t);
+    else if (a.k === 'penguin') { const span = max(.1, a.hi - a.lo), q = (a.t * a.w + a.ph) % (span * 2), f = q < span ? q : span * 2 - q; if (!a.fly) { a.u = a.lo + f; ry = (q < span ? 1 : -1) * HX; g.body.rotation.z = sin(a.t * 9 + a.ph * 5) * .17; g.body.position.y = abs(sin(a.t * 9 + a.ph * 5)) * .05; } }
     else if (a.k === 'duck') { const m = (a.lo + a.hi) / 2, A = (a.hi - a.lo) / 2; a.u = m + sin(a.t * a.w + a.ph) * A; ry = sin(a.t * a.w + a.ph + 1.2) * .55; rz = cos(a.t * a.w + a.ph) * -.12; g.body.scale.set(1.45, 1.45 * (1 + sin(a.t * 6) * .018), 1.45); if (P.s > a.s - 110 && Math.random() < dt * 22) spray(a.s + rnd(-.6, .6), a.u + rnd(-1, 1), .15, 1); }
     else if (a.k === 'ufo') { const m = (a.lo + a.hi) / 2, A = (a.hi - a.lo) / 2; if (!a.hold) a.u = m + sin(a.t * a.w + a.ph) * A; g.ship.rotation.set(sin(t * 1.3) * .05, 0, -cos(a.t * a.w + a.ph) * .12); g.lights.rotation.y = t * 1.6; g.ship.position.y = 8 + sin(t * 1.7) * .16 + (a.up || 0); g.cow.position.set(sin(t * .8) * .25, 3.3 + sin(t * 1.1) * .5 + (a.hold ? min(3.6, G.ct * 2.6) : 0), cos(t * .7) * .2); g.cow.visible = !(a.hold && G.ct > 1.5); g.cow.rotation.set(t * .5, t * .7, .4); if (!a.hold && P.s > a.s - 120 && Math.random() < dt * 40) { const q = rnd(0, 6.28), rr = rnd(.6, 1.9), p = locate(a.s + sin(q) * rr, a.u + cos(q) * rr); puff(p.x, p.y + .1, p.z, -cos(q) * .6, rnd(1.5, 4), sin(q) * .6, 1.6, .12, .3, .5, 0, .2); } }
     else if (a.k === 'ball') { if (P.s > a.s0 - a.D * 2.3 && G.mode === 'play') a.run = min(1, a.run + dt * .8); const vb = a.s < a.s0 + a.D ? a.run * P.v * .3 : 0; a.s += vb * dt; const u0 = a.u; a.u = (a.lo + a.hi) / 2 + sin(a.t * a.w + a.ph) * (a.hi - a.lo) / 2; g.body.rotateOnWorldAxis(V3(-1, 0, 0), vb * dt / 1.6); g.body.rotateOnWorldAxis(V3(0, 0, -1), (a.u - u0) / 1.6); if (a.run > .2 && Math.random() < dt * 45) spray(a.s, a.u + rnd(-.9, .9), .5, 1.2); }
-    const x = cx(a.s) + a.u, y = gy(x, a.s); if (a.k !== 'penguin' || !a.fly) g.position.set(x, y + lift, -(a.s - O.s));
-    if (a.fly) { a.fly.v.y -= GRAV * dt; a.fly.p.addScaledVector(a.fly.v, dt); g.position.set(a.fly.p.x, max(y, a.fly.p.y + SL * O.s), -(a.fly.p.z - O.s)); g.rotation.x += dt * 9; g.rotation.z += dt * 5; continue; }
+    const x = cx(a.s) + a.u, y = gy(x, a.s); if (!a.fly) g.position.set(x, y + lift, -(a.s - O.s));
+    if (a.fly) { a.fly.v.y -= STG.g * dt; a.fly.p.addScaledVector(a.fly.v, dt); g.position.set(a.fly.p.x, max(y, a.fly.p.y + SL * O.s), -(a.fly.p.z - O.s)); g.rotation.x += dt * 9; g.rotation.z += dt * 5; continue; }
     const up = a.k === 'penguin' || a.k === 'ufo' || a.k === 'ball'; if (up) g.rotation.set(0, ry, rz);
-    else { const n = a.k === 'ramp' ? _n.set(0, 1, (Hrel(x, a.s + 7) - Hrel(x, a.s)) / 7 - SL).normalize() : normalAt(x, a.s, 1, _n); g.quaternion.setFromUnitVectors(_y, n); g.rotateY(ry); g.rotateZ(rz); if (g.tilt) g.body.rotation.x = Math.atan(SL) * g.tilt * cos(ry); }
+    else { const n = T.ramp ? _n.set(0, 1, (Hrel(x, a.s + 7) - Hrel(x, a.s)) / 7 - SL).normalize() : normalAt(x, a.s, 1, _n); g.quaternion.setFromUnitVectors(_y, n); g.rotateY(ry); g.rotateZ(rz); if (g.tilt) g.body.rotation.x = Math.atan(SL) * g.tilt * cos(ry); }
     if ((a.k === 'fish' || a.k === 'tub') && a.s - P.s < 70 && Math.random() < dt * (a.k === 'tub' ? 7 : 4)) puff(x + rnd(-.6, .6), y + (a.k === 'tub' ? 1.15 : 2.6), g.position.z + rnd(-.3, .3), rnd(-.2, .5), rnd(.7, 1.3), rnd(-.2, .2), 2.4, .3, 1.7, .17, 0, .5);
   }
 }
@@ -64,44 +69,45 @@ function spray(s, u, h, k) { const p = locate(s, u); puff(p.x, p.y + h * .3, p.z
 
 /* ---------- 썰매 물리 ---------- */
 function resetPlayer() { Object.assign(P, { s: 0, u: 0, v: 0, vu: 0, st: 0, vy: 0, air: 0, airS: 0, jump: 0, pitch: 0, roll: 0, yaw: 0, near: 0, top: 0, mile: 500, dead: null }); P.y = ground(0, 0); P.gr = P.y; P.nrm = normalAt(0, 0); }
-const ramps = () => GEN.act.filter(a => a.k === 'ramp');
+const ramps = () => GEN.act.filter(a => TYPES[a.k].ramp);
 function ground(s, u, rp) { const h = Hrel(cx(s) + u, s) - SL * s; if (rp) for (const a of rp) { const q = rampY(u - a.u, s - a.s); if (q) return h + q; } return h; }
 function stepPlayer(dt, rp) {
   P.v += vAcc(P.v) * dt + (P.v < 11 ? 9 * dt : 0); P.top = max(P.top, P.v); const v = P.v;
-  P.st = damp(P.st, IN.st, 13, dt); const ctl = P.air ? .3 : 1, tgt = P.st * (8 + v * .2) * min(1, v / 7), k = lerp(6.2, 3.8, clamp(v / 60, 0, 1)) * ctl; P.vu = damp(P.vu, tgt, k, dt);
+  P.st = damp(P.st, IN.st, 13, dt); const ctl = P.air ? STG.ac : 1, tgt = P.st * (8 + v * .2) * min(1, v / 7), k = lerp(6.2, 3.8, clamp(v / 60, 0, 1)) * ctl; P.vu = damp(P.vu, tgt, k, dt);
   const e = 9, cv = (cx(P.s + e) + cx(P.s - e) - 2 * cx(P.s)) / (e * e); P.vu -= clamp(cv * v * v * .42, -4.5, 4.5) * dt * ctl;       // 굽은 길에서는 바깥으로 밀린다
-  const ov = abs(P.u) - 12.2; if (ov > 0) { P.vu -= sign(P.u) * ov * 7 * dt; P.v = max(11, P.v - ov * .5 * dt); }
-  P.u = clamp(P.u + P.vu * dt, -18, 18); P.s += v * dt;
-  const g = ground(P.s, P.u, rp); P.vy -= GRAV * dt; P.y += P.vy * dt; const gv = (g - P.gr) / dt; P.gr = g;
-  if (P.y <= g) { if (P.air) { const hit = gv - P.vy; if (P.airS > 0) { const L = P.s - P.airS; if (L > 6) { P.jump = max(P.jump, L); if (G.mode === 'play' && L > 14) pop(`${L.toFixed(0)} m 비행`, 1); } } if (hit > 2.5) { camS.dipv -= min(5, hit * .35); SFX.land(); for (let i = 0; i < 16; i++) { const p = hero.position; puff(p.x + rnd(-.5, .5), p.y + .1, p.z + rnd(-.8, .8), rnd(-3, 3), rnd(.5, 3), -v * .3 + rnd(-2, 2), rnd(.5, 1.1), .3, 1.6, .6); } } } P.y = g; P.vy = clamp(gv, -v * .9, v * .45); P.air = 0; }
+  if (STG.space) holePull(dt); P.u += P.vu * dt; P.s += v * dt;
+  if (abs(P.u) > STG.lim) {                                                               // 안전띠에 걸리면 안쪽으로 튕긴다
+    const sd = sign(P.u), out = P.vu * sd; P.u = sd * STG.lim; if (out > 0) { P.vu = -sd * max(3.4, out * .6); if (G.mode === 'play' && G.t - (G.rt || -9) > .22) { G.rt = G.t; SFX.rope(); camS.sh = max(camS.sh, .45); if (!STG.space) bumpFence(sd, P.s, out / 9); for (let i = 0; i < 14; i++) { const p = hero.position; puff(p.x + sd * .4, p.y + rnd(.1, .7), p.z + rnd(-.8, .8), -sd * rnd(.5, 4), rnd(.5, 3), -v * rnd(.4, .8), rnd(.4, .9), .15, 1, .5); } } }
+  }
+  const g = ground(P.s, P.u, rp); P.vy -= STG.g * dt; P.y += P.vy * dt; const gv = (g - P.gr) / dt; P.gr = g;
+  if (P.y <= g) { if (P.air) { const hit = gv - P.vy; if (P.airS > 0) { const L = P.s - P.airS; if (L > 6) { P.jump = max(P.jump, L); if (G.mode === 'play' && L > 14) pop(`${L.toFixed(0)} m 비행`, 1); } } if (hit > 2.5) { camS.dipv -= min(5, hit * .35); SFX.land(); for (let i = 0; i < 16; i++) { const p = hero.position; puff(p.x + rnd(-.5, .5), p.y + .1, p.z + rnd(-.8, .8), rnd(-3, 3), rnd(.5, 3), -v * .3 + rnd(-2, 2), rnd(.5, 1.1), STG.space ? .05 : .3, STG.space ? .03 : 1.6, STG.space ? 1 : .6, STG.space ? 1 : 0); } } } P.y = g; P.vy = clamp(gv, -v * .9, v * .45); P.air = 0; }
   else if (P.y - g > .16 && !P.air) { P.air = 1; P.airS = P.s; }
 }
 function checkHit() {
   if (P.dead) return; const h = P.y - ground(P.s, P.u);
   for (const a of GEN.act) { const T = TYPES[a.k]; if (T.ramp || abs(a.s - P.s) > 5) continue;
     const c = cos(a.rot * (T.move ? 0 : 1)), s = sin(a.rot * (T.move ? 0 : 1)); let gap = 9;
-    for (const [lx, lz, r, top] of T.cols) { const ox = a.u + lx * c + lz * s, os = a.s - (lz * c - lx * s), du = abs(ox - P.u) - .3, ds = max(0, abs(os - P.s) - .55); gap = min(gap, du - r); if (h < top && du < r && du * abs(du) + ds * ds < r * r) return crash(a.k, a); }
-    if (!a.passed && P.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k === 'penguin' && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin') G.pn = G.t; P.near++; pop(T.near); SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
+    for (const [lx, lz, r, top] of T.cols) { const ox = a.u + lx * c + lz * s, os = a.s - (lz * c - lx * s), du = abs(ox - P.u) - STG.hw, ds = max(0, abs(os - P.s) - .55); gap = min(gap, du - r); if (h < top && du < r && du * abs(du) + ds * ds < r * r) return crash(a.k, a); }
+    if (!a.passed && P.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k.endsWith('pen') + (a.k === 'penguin') && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin' || a.k === 'spen') G.pn = G.t; P.near++; pop(T.near); SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
   }
-  const x = cx(P.s) + P.u; if (abs(P.u) > 12) for (const c of chunks) if (abs(c.idx * CH + 20 - P.s) < 26) for (const t of c.cols) if (abs(t.s - P.s) < t.r + .45 && abs(t.x - x) < t.r + .3 && h < 4) return crash('tree');
 }
 
 /* ---------- 충돌 ---------- */
 const BODY = { on: 0, list: [] };
-const REASON = { tree: '숲으로 들어가 나무에 부딪혔어요' };
 function crash(k, a) {
   P.dead = k; G.mode = 'crash'; G.ct = 0; G.slow = calm ? .6 : .22; $('bP').classList.add('hide'); G.hit = a;
-  if (k === 'ufo') { a.hold = 1; a.up = 0; SFX.ufo(); return; }
+  if (k === 'ufo') { a.hold = 1; a.up = 0; G.seq = ''; G.code = 0; SFX.ufo(); return; }
+  if (k === 'hole') { a.hold = 1; SFX.hole(); return; }
   SFX.crash(k); camS.sh = calm ? 0 : 1.4; G.flash = calm ? 0 : .35; const v = P.v, x = cx(P.s) + P.u, tr = (cx(P.s + 2) - cx(P.s - 2)) / 4;
-  const soft = k === 'duck' || k === 'dance' || k === 'penguin', mk = (o, y, f, up, w) => ({ o, p: V3(x, P.y + y, P.s), v: V3(P.vu * .4 + tr * v * f + rnd(-2, 2), up, v * f), w: V3(rnd(-1, 1) * w, rnd(-1, 1) * w, rnd(-.7, .7) * w), r: o === riderG ? .42 : .2, rest: 0 });
-  world.attach(riderG); world.attach(sledM); BODY.list = [mk(riderG, .5, .34, 5.5 + min(6, v * .09), 6), mk(sledM, .25, soft ? .22 : .12, 4 + min(5, v * .07), 9)]; BODY.on = 1; BODY.list[0].w.x = -7;
+  const veh = STG.space ? SP.ship : sledM, soft = k === 'duck' || k === 'dance' || k === 'penguin' || k === 'spen' || k === 'scow', mk = (o, y, f, up, w) => ({ o, p: V3(x, P.y + y, P.s), v: V3(P.vu * .4 + tr * v * f + rnd(-2, 2), up, v * f), w: V3(rnd(-1, 1) * w, rnd(-1, 1) * w, rnd(-.7, .7) * w), r: o === riderG ? .42 : .2, rest: 0 });
+  world.attach(riderG); world.attach(veh); BODY.list = [mk(riderG, .5, .34, 5.5 + min(6, v * .09), 6), mk(veh, .25, soft ? .22 : .12, 4 + min(5, v * .07), 9)]; BODY.on = 1; BODY.list[0].w.x = -7;
   for (let i = 0; i < 70; i++) { const p = hero.position; puff(p.x + rnd(-.7, .7), p.y + rnd(.1, 1), p.z + rnd(-1.4, .4), rnd(-7, 7), rnd(1, 9), rnd(-11, 3) - v * .12, rnd(.5, 1.25), rnd(.25, .6), rnd(1.3, 3), .6, 0, 1.7); }
   for (let i = 0; i < 150; i++) { const p = hero.position; puff(p.x, p.y + .5, p.z, rnd(-8, 8), rnd(2, 11), rnd(-14, 4), rnd(.7, 1.6), .05, .035, 1, 1, .4); }
-  if (k === 'penguin') a.fly = { p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
+  if (k === 'penguin' || k === 'spen') a.fly = { p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
 }
 function stepBodies(dt) {
   for (const b of BODY.list) {
-    b.v.y -= GRAV * dt; b.p.addScaledVector(b.v, dt); const g = Hrel(b.p.x, b.p.z) - SL * b.p.z + b.r * .55;
+    b.v.y -= STG.g * dt; b.p.addScaledVector(b.v, dt); const g = Hrel(b.p.x, b.p.z) - SL * b.p.z + b.r * .55;
     if (b.p.y < g) { const hit = -b.v.y - SL * b.v.z; b.p.y = g; b.v.y = -SL * b.v.z * .9 + max(0, hit) * .3; const f = exp(-2.1 * dt); b.v.x *= f; b.v.z *= f; b.w.multiplyScalar(exp(-2.6 * dt)); if (abs(b.v.z) + abs(hit) > 3 && Math.random() < dt * 60) { const n = hit > 3 ? 12 : 1; for (let i = 0; i < n; i++) puff(b.p.x + rnd(-.3, .3), b.p.y + SL * O.s, -(b.p.z - O.s), rnd(-2.5, 2.5), rnd(.5, 3), rnd(-3, 1), rnd(.6, 1.2), .25, 1.5, .55); } }
     const w = b.w.length(); if (w > .01) b.o.rotateOnWorldAxis(b.w.clone().divideScalar(w), w * dt);
   }
@@ -111,15 +117,15 @@ function placeBodies() { for (const b of BODY.list) { b.o.position.set(b.p.x, b.
 /* ---------- 화면 표시 ---------- */
 const fmt = n => floor(n).toLocaleString('ko-KR');
 function pop(t, m) { const e = document.createElement('div'); e.textContent = t; if (m) e.className = 'm'; const b = $('pop'); while (b.children.length > 1) b.firstChild.remove(); b.append(e); setTimeout(() => e.remove(), 1250); }
-function start() {
-  if (G.mode === 'load') return; initSound(); SFX.go(); document.activeElement?.blur?.(); BODY.on = 0; hero.add(sledM); hero.add(riderG); for (const o of [sledM, riderG]) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); } hero.scale.setScalar(1); hero.visible = true;
-  const first = G.mode === 'title'; if (!first) { O.s = 0; resetGen(); resetPlayer(); TRAIL.pts.length = 0; chunks.forEach(c => c.idx = -99); updateChunks(0, true); G.day0 = G.day; } G.mode = 'play'; G.hit = null; G.pt = 0; camS.k = first ? 0 : 1; camS.u = 0; camS.h = 0; IN.st = 0; IN.drag = null; $('pop').textContent = '';
+function start(space) {
+  if (G.mode === 'load') return; space = space === true; initSound(); SFX.go(); document.activeElement?.blur?.(); BODY.on = 0; hero.add(sledM); hero.add(riderG); if (SP.ready) hero.add(SP.ship); for (const o of [sledM, riderG, SP.ship]) if (o) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); } hero.scale.setScalar(1); hero.visible = true;
+  if (space) riderG.position.set(0, .25, .06); const first = G.mode === 'title' && !space; if (SP.ready) setStage(space); if (!first) { O.s = 0; resetGen(); resetPlayer(); TRAIL.pts.length = 0; if (space) P.v = 12; else { chunks.forEach(c => c.idx = -99); updateChunks(0, true); G.day0 = G.day; } } G.mode = 'play'; G.hit = null; G.pt = 0; camS.k = first ? 0 : 1; camS.u = 0; camS.h = 0; IN.st = 0; IN.drag = null; $('pop').textContent = '';
   $('title').classList.add('hide'); $('over').classList.add('hide'); $('hud').classList.remove('hide'); $('bP').classList.remove('hide');
 }
 function over() {
-  G.mode = 'over'; const d = floor(P.s), nb = d > G.best; $('why').textContent = P.dead === 'tree' ? REASON.tree : TYPES[P.dead].msg; $('big').innerHTML = `${fmt(d)}<small>m</small>`;
-  $('rec').textContent = nb ? (G.best ? `신기록! 이전 기록보다 ${fmt(d - G.best)} m 더` : '첫 기록이에요') : `최고 기록까지 ${fmt(G.best - d)} m`; if (nb) { G.best = d; store.set('best', d); SFX.mile(); inkGate(); }
-  $('oV').textContent = `${floor(P.top * 3.6)} km/h`; $('oN').textContent = `${P.near}번`; $('oJ').textContent = `${floor(P.jump)} m`; $('best').textContent = fmt(G.best); $('over').classList.remove('hide'); $('hud').classList.add('hide'); G.ot = G.t; setTimeout(() => G.mode === 'over' && $('again').focus({ preventScroll: true }), 420);
+  G.mode = 'over'; const B = STG.space ? 'best2' : 'best', d = floor(P.s), nb = d > G[B]; $('why').textContent = TYPES[P.dead].msg; $('big').innerHTML = `${fmt(d)}<small>m</small>`;
+  $('rec').textContent = nb ? (G[B] ? `신기록! 이전 기록보다 ${fmt(d - G[B])} m 더` : '첫 기록이에요') : `최고 기록까지 ${fmt(G[B] - d)} m`; if (nb) { G[B] = d; store.set(B, d); SFX.mile(); if (B === 'best') inkGate(); }
+  $('oV').textContent = `${floor(P.top * 3.6)} km/h`; $('oN').textContent = `${P.near}번`; $('oJ').textContent = `${floor(P.jump)} m`; $('best').textContent = fmt(G[B]); $('over').classList.remove('hide'); $('hud').classList.add('hide'); G.ot = G.t; setTimeout(() => G.mode === 'over' && $('again').focus({ preventScroll: true }), 420);
 }
 function pause(on) { if (on && G.mode === 'play') { G.mode = 'pause'; $('pause').classList.remove('hide'); setTimeout(() => G.mode === 'pause' && $('resume').focus({ preventScroll: true }), 420); if (SND.c) SND.c.suspend(); } else if (!on && G.mode === 'pause') { G.mode = 'play'; $('pause').classList.add('hide'); document.activeElement?.blur?.(); if (SND.c) SND.c.resume(); G.last = 0; } }
 
@@ -135,34 +141,35 @@ function update(dt) {
   }
   let sdt = dt; if (G.mode === 'crash' || G.mode === 'over' && BODY.on) {
     G.ct += dt; G.slow = min(1, G.slow + dt * .55); sdt = dt * G.slow; const a = G.hit;
-    if (P.dead === 'ufo') { sdt = dt; const c = G.ct; P.u = damp(P.u, a.u, 4, dt); P.s = damp(P.s, a.s, 4, dt); P.y += dt * (1.2 + c * 3.2) * (c < 2.1 ? 1 : 0); hero.scale.setScalar(clamp(2.5 - c, .02, 1)); if (c > 2.1) { hero.visible = false; a.up += dt * pow(c - 2.1, 2) * 60; a.g.beam.visible = c < 2.3; a.g.spot.visible = c < 2.3; } if (c > 3.1 && G.mode === 'crash') over(); }
+    if (P.dead === 'ufo') { sdt = dt; const c = G.ct; P.u = damp(P.u, a.u, 4, dt); P.s = damp(P.s, a.s, 4, dt); P.y += dt * (1.2 + c * 3.2) * (c < 2.1 ? 1 : 0); hero.scale.setScalar(clamp(2.5 - c, .02, 1)); if (c > 2.1) { hero.visible = false; a.up += dt * pow(c - 2.1, 2) * 60; a.g.beam.visible = c < 2.3; a.g.spot.visible = c < 2.3; } if (G.code && c > 2.5) warp(); else if (c > 3.9 && !G.code && G.mode === 'crash') over(); }
+    else if (P.dead === 'hole') { const c = G.ct; sdt = dt; P.u = damp(P.u, a.u, 5, dt); P.s = damp(P.s, a.s, 5, dt); P.y = damp(P.y, ground(P.s, P.u) + 1.3, 4, dt); hero.scale.setScalar(max(.001, 1 - c * .85)); if (c > 1.15) hero.visible = false; if (c > 1.9 && G.mode === 'crash') over(); }
     else { const n = 4; for (let i = 0; i < n; i++) stepBodies(sdt / n); if (G.ct > 1.7 && G.mode === 'crash') over(); }
   }
-  rebase(); while (GEN.next < P.s + 470 && G.mode !== 'load') spawnRow(GEN.next); updateChunks(P.s, false, dt); updateThings(sdt, G.t); updateEdge(P.s); placeGate();
+  rebase(); while (GEN.next < P.s + 470 && G.mode !== 'load') spawnRow(GEN.next); if (STG.space) updateSpace(dt); else { updateChunks(P.s, false, dt); updateEdge(P.s); updateFence(P.s, dt); placeGate(); } updateThings(sdt, G.t);
 
   /* 썰매 자세 */
   const x = cx(P.s) + P.u, y = P.y + SL * O.s, z = -(P.s - O.s); hero.position.set(x, y, z);
   const nT = normalAt(x, P.s, .7, _nT), rp = ramps(); let pit = Math.asin(clamp(-nT.z, -1, 1)); for (const a of rp) { const q = P.s - a.s; if (q > 0 && q < RAMP.l && abs(P.u - a.u) < RAMP.w && !P.air) pit -= Math.atan(1.55 * RAMP.h / RAMP.l * pow(q / RAMP.l, .55)); }
-  if (P.dead !== 'ufo') { P.pitch = damp(P.pitch, P.air ? lerp(P.pitch, Math.atan2(-P.vy, P.v) * .8, .5) : pit, P.air ? 3 : 14, sdt); const lat = clamp(P.vu / max(8, P.v), -.6, .6), tan = (cx(P.s + 3) - cx(P.s - 3)) / 6; P.yaw = damp(P.yaw, -Math.atan(tan) - lat * .95, 12, sdt); P.roll = damp(P.roll, nT.x * -.9 - P.vu * .021, 10, sdt); hero.rotation.set(-P.pitch, 0, 0); hero.rotateY(P.yaw); hero.rotateZ(P.roll); riderG.rotation.z = BODY.on ? riderG.rotation.z : -P.vu * .017; riderG.rotation.x = BODY.on ? riderG.rotation.x : -.03 - clamp((P.v - 20) / 260, 0, .12) + sin(G.t * 21) * .004 * min(1, P.v / 20); }
+  if (P.dead !== 'ufo' && P.dead !== 'hole') { P.pitch = damp(P.pitch, P.air ? lerp(P.pitch, Math.atan2(-P.vy, P.v) * .8, .5) : pit, P.air ? 3 : 14, sdt); const lat = clamp(P.vu / max(8, P.v), -.6, .6), tan = (cx(P.s + 3) - cx(P.s - 3)) / 6; P.yaw = damp(P.yaw, -Math.atan(tan) - lat * .95, 12, sdt); P.roll = damp(P.roll, nT.x * -.9 - P.vu * .021, 10, sdt); hero.rotation.set(-P.pitch, 0, 0); hero.rotateY(P.yaw); hero.rotateZ(P.roll); riderG.rotation.z = BODY.on ? riderG.rotation.z : -P.vu * .017; riderG.rotation.x = BODY.on ? riderG.rotation.x : -.03 - clamp((P.v - 20) / 260, 0, .12) + sin(G.t * 21) * .004 * min(1, P.v / 20); }
   else { hero.rotateY(dt * 5); hero.rotateX(dt * 2); }
   if (BODY.on) placeBodies(); scarf.tick(G.t, BODY.on ? 8 : max(P.v, 10), P.vu * .06);
 
   /* 눈가루와 자국 */
   if (G.mode === 'play' && !P.air && P.v > 2) {
-    addTrail(P.s, x, 1); const carve = min(1, abs(P.vu) / 9), n = dt * (34 + P.v * 2 + carve * 230), m = floor(n + Math.random()), sd = -sign(P.vu || 1), dp = abs(P.u) > 11.5 ? 1.8 : 1;
-    for (let i = 0; i < m; i++) { const d = Math.random() < .5 + carve * .45 ? -sd : sd, back = rnd(-.2, .75), l = rnd(0, 1); puff(x + d * .27, y + .05, z + back - P.v * dt * rnd(0, 1), d * rnd(.4, 2.2) * (1 + carve * 2.3) + P.vu * .35, rnd(.6, 2.1) * (1 + carve * 1.9 + P.v * .012) * dp - P.v * .1, -P.v * rnd(.42, .74), rnd(.5, 1.15), rnd(.1, .24), rnd(.9, 2.1) * dp * (.7 + carve * .7), lerp(.4, .62, carve), 0, 1.2); if (Math.random() < .5) puff(x + d * .28, y + .05, z + back, d * rnd(1, 4) * (1 + carve), rnd(.8, 3.6) * (.6 + carve), -P.v * rnd(.5, .8), rnd(.3, .7), .035, .02, .95, 1, .3); }
+    addTrail(P.s, x, 1); const carve = min(1, abs(P.vu) / 9), ice = STG.space, n = dt * (34 + P.v * 2 + carve * 230) * (ice ? .6 : 1), m = floor(n + Math.random()), sd = -sign(P.vu || 1), dp = 1;
+    for (let i = 0; i < m; i++) { const d = Math.random() < .5 + carve * .45 ? -sd : sd, back = rnd(-.2, .75), l = rnd(0, 1); if (!ice || Math.random() < .12 + carve * .3) puff(x + d * (ice ? .9 : .27), y + .05, z + back - P.v * dt * rnd(0, 1), d * rnd(.4, 2.2) * (1 + carve * 2.3) + P.vu * .35, rnd(.6, 2.1) * (1 + carve * 1.9 + P.v * .012) * dp - P.v * .1, -P.v * rnd(.42, .74), rnd(.5, 1.15), rnd(.1, .24), rnd(.9, 2.1) * dp * (.7 + carve * .7), lerp(.4, .62, carve) * (ice ? .45 : 1), 0, 1.2); if (ice || Math.random() < .5) puff(x + d * (ice ? rnd(.6, 1.1) : .28), y + .05, z + back, d * rnd(1, 4) * (1 + carve), rnd(.8, 3.6) * (.6 + carve), -P.v * rnd(.5, .8), rnd(.3, .7), .035, .02, .95, 1, .3); }
   } else if (P.air) addTrail(P.s, x, 0);
   updatePuffs(sdt); updateTrail(P.s, x);
-  let uf = 0; for (const a of GEN.act) if (a.k === 'ufo') uf = max(uf, sst(70, 8, abs(a.s - P.s))); if ((G.fc = (G.fc || 0) + 1) % 6 === 0) soundTick(G.mode === 'play' ? P.v : G.mode === 'title' ? 2 : 4, min(1, abs(P.vu) / 9), P.air || G.mode !== 'play', G.mode === 'over' ? 0 : uf);
+  let uf = 0; for (const a of GEN.act) if (a.k === 'ufo') uf = max(uf, sst(70, 8, abs(a.s - P.s))); if ((G.fc = (G.fc || 0) + 1) % 6 === 0) soundTick(G.mode === 'play' ? P.v * (STG.space ? .55 : 1) : G.mode === 'title' ? 2 : 4, min(1, abs(P.vu) / 9), P.air || G.mode !== 'play', G.mode === 'over' ? 0 : uf);
   if (G.fc % 3 === 0 || dt > .025) { const d = fmt(P.s), v = floor(P.v * 3.6); if (d !== HUD.d) $('dist').textContent = HUD.d = d; if (v !== HUD.v) { $('spd').textContent = HUD.v = v; $('bar').firstChild.style.transform = `scaleX(${clamp(v / 300, 0, 1)})`; } }
-  G.day = (G.day0 || 0) + P.s / DAYLEN + (G.mode === 'title' ? 0 : 0); setPhase(G.day); objMat.envMap = scarf.material.envMap = EDGE.domeM.envMap = envs[env.night > .5 ? 3 : G.day % 1 < .1 || G.day % 1 > .93 ? 0 : G.day % 1 < .3 ? 1 : 2]; objMat.envMapIntensity = env.night > .5 ? 1.2 : .85;
+  if (!STG.space) { G.day = (G.day0 || 0) + P.s / DAYLEN; setPhase(G.day); objMat.envMap = scarf.material.envMap = EDGE.domeM.envMap = envs[env.night > .5 ? 3 : G.day % 1 < .1 || G.day % 1 > .93 ? 0 : G.day % 1 < .3 ? 1 : 2]; objMat.envMapIntensity = env.night > .5 ? 1.2 : .85; }
   updateCam(dt, x, y, z);
 }
 const _nT = V3(), _look = V3(), _cp = V3(), _a = V3(), _b = V3();
 function updateCam(dt, x, y, z) {
   const asp = cam.aspect, port = clamp((1.15 - asp) / .7, 0, 1), sp = clamp((P.v - 11) / 60, 0, 1), k = calm ? 0 : sp; camS.k = damp(camS.k, G.mode === 'title' ? 0 : 1, G.mode === 'title' ? 9 : 2.6, dt);
   camS.dipv += (-camS.dip * 90 - camS.dipv * 11) * dt; camS.dip += camS.dipv * dt; camS.sh *= exp(-3.2 * dt);
-  camS.u = damp(camS.u, P.u, lerp(5, 8, sp), dt); const hh = P.y + SL * P.s; camS.h = P.air || P.dead === 'ufo' ? damp(camS.h, hh, 5, dt) : damp(camS.h, hh, 11, dt);
+  camS.u = damp(camS.u, P.u, lerp(5, 8, sp), dt); const hh = P.y + SL * P.s; camS.h = P.air || P.dead === 'ufo' || P.dead === 'hole' ? damp(camS.h, hh, 5, dt) : damp(camS.h, hh, 11, dt);
   if (BODY.on) { const b = BODY.list[0]; const T = min(1, G.ct * .9), A = .35 + G.ct * .13, d = 5.6 + port * 1.5; _a.set(b.p.x + sin(A) * d, 0, -(b.p.z - O.s) + cos(A) * d); _a.y = max(b.p.y + SL * O.s + 1.9, gy(_a.x, -_a.z + O.s) + 1.3); cam.position.lerp(_a, 1 - exp(-(2.5 + G.ct * 2.5) * dt)); _look.lerp(_b.set(b.p.x, b.p.y + SL * O.s + .35, -(b.p.z - O.s)), 1 - exp(-7 * dt)); camS.roll = damp(camS.roll, 0, 3, dt); }
   else {
     const back = 5.0 + port * 1.7 - k * .5, cs = P.s - back, cu = camS.u * .96, up = 2.2 + port * .55, tan = (cx(P.s + 6) - cx(P.s - 6)) / 12, cxp = cx(P.s) + cu - tan * back, ls = P.s + 15, lx = lerp(cx(ls), cx(P.s) + tan * 15, .35) + camS.u * .82;
@@ -181,8 +188,8 @@ function draw(dt) {
   /* 그림자 카메라를 격자에 맞춰 이동 */
   const s = P.s + 46, sm = sunLight.shadow, c = _lc.set(cx(s) * .6 + cx(P.s) * .4, Yo(s) + 1, -(s - O.s)), r = LB.r.crossVectors(_Y, env.dir).normalize(), u = LB.u.crossVectors(env.dir, r), tx = 160 / sm.mapSize.x, ty = 116 / sm.mapSize.y, a = c.dot(r), b = c.dot(u); c.addScaledVector(r, round(a / tx) * tx - a).addScaledVector(u, round(b / ty) * ty - b); LB.c.copy(c);
   sunLight.target.position.copy(c); sunLight.position.copy(c).addScaledVector(env.dir, 190); sunLight.target.updateMatrixWorld(); sunLight.castShadow = true;
-  updateForest(cs, cam.position.x, G.lod * G.lod, FR.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)));
-  for (const m of HP) m.visible = hero.visible; for (const g of POOLALL) for (const p of g.prox) p[0].visible = g.visible && p[1].visible;
+  if (!STG.space) updateForest(cs, cam.position.x, G.lod * G.lod, FR.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)));
+  for (const m of HP) m.visible = hero.visible; HP[0].visible = hero.visible && !STG.space; if (SP.shp) SP.shp.visible = hero.visible && STG.space; for (const g of POOLALL) for (const p of g.prox) p[0].visible = g.visible && p[1].visible;
   lamp.position.set(hero.position.x, hero.position.y + 2.6, hero.position.z + 1.5); lamp.target.position.set(cx(P.s + 26) * .5 + hero.position.x * .5, Yo(P.s + 26) + camS.h + .4, -(P.s + 26 - O.s)); lamp.target.updateMatrixWorld();
   const vc = G.mode === 'play' ? P.v : 0; FALL.off = FALL.off || V3(); FALL.off.x += .9 * dt; FALL.off.y += 1.6 * dt; const B = FALL.u.uBox.value, yy = cam.position.y - SL * O.s, md = (q, m) => ((q % m) + m) % m; FALL.u.uOff.value.set(md(cam.position.x + FALL.off.x, B.x), md(yy + FALL.off.y, B.y), md(-cs, B.z)); FALL.u.uVel.value.set(-.9, -1.6 + SL * vc, vc); FALL.u.uShut.value = calm ? .004 : .016;
   const sp = _o.copy(env.dir).multiplyScalar(1000).applyQuaternion(_qi.copy(cam.quaternion).invert()), fr = sp.z < 0; sp.applyMatrix4(cam.projectionMatrix); _S.set(sp.x * .5 + .5, sp.y * .5 + .5); const vis = fr ? sst(1.5, .8, max(abs(sp.x), abs(sp.y) * .8)) * clamp(sunLight.intensity / 6, 0, 1) * (1 - env.night) : 0;
@@ -204,12 +211,12 @@ function frame(t) { if (!G.loop) return; requestAnimationFrame(frame); const ms 
 /* ---------- 입력 ---------- */
 function bindInput() {
   const K = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-  addEventListener('keydown', e => { if (K[e.code]) { IN[K[e.code]] = 1; IN.drag = null; e.preventDefault(); } else if (e.repeat) return; else if (e.code === 'KeyP' || e.code === 'Escape') pause(G.mode === 'play'); else if (e.code === 'KeyM') $('bS').click(); else if ((e.code === 'Space' || e.code === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) { if (G.mode === 'title' || G.mode === 'over' && G.t - G.ot > .3) start(); else if (G.mode === 'pause') pause(false); } });
+  addEventListener('keydown', e => { if (K[e.code]) { if (!e.repeat) secret(K[e.code]); IN[K[e.code]] = 1; IN.drag = null; e.preventDefault(); } else if (e.repeat) return; else if (e.code === 'KeyP' || e.code === 'Escape') pause(G.mode === 'play'); else if (e.code === 'KeyM') $('bS').click(); else if ((e.code === 'Space' || e.code === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) { if (G.mode === 'title' || G.mode === 'over' && G.t - G.ot > .3) start(STG.space); else if (G.mode === 'pause') pause(false); } });
   addEventListener('keyup', e => { if (K[e.code]) IN[K[e.code]] = 0; }); addEventListener('blur', () => { IN.l = IN.r = 0; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); G.last = 0; });
-  const st = $('stage'); st.addEventListener('pointerdown', e => { if (G.mode !== 'play') return; IN.drag = { id: e.pointerId, x: e.clientX }; IN.st = 0; try { st.setPointerCapture(e.pointerId); } catch { } });
+  const st = $('stage'); st.addEventListener('pointerdown', e => { if (G.mode === 'crash') secret(e.clientX < innerWidth / 2 ? 'l' : 'r'); if (G.mode !== 'play') return; IN.drag = { id: e.pointerId, x: e.clientX }; IN.st = 0; try { st.setPointerCapture(e.pointerId); } catch { } });
   st.addEventListener('pointermove', e => { const d = IN.drag; if (!d || d.id !== e.pointerId) return; const w = clamp(innerWidth * .13, 46, 90); let q = (e.clientX - d.x) / w; if (abs(q) > 1) { d.x = e.clientX - sign(q) * w; q = sign(q); } IN.st = q; });
   for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => { if (IN.drag) { IN.drag = null; IN.st = 0; } }); st.addEventListener('contextmenu', e => e.preventDefault());
-  $('go').onclick = $('again').onclick = start; $('resume').onclick = () => pause(false); $('bP').onclick = () => pause(G.mode === 'play');
+  $('go').onclick = () => start(false); $('again').onclick = () => start(STG.space); $('home').onclick = () => start(false); $('resume').onclick = () => pause(false); $('bP').onclick = () => pause(G.mode === 'play');
   const mute = () => { $('wv').setAttribute('d', SND.on ? 'M15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11' : 'M16 9.500l5 5M21 9.500l-5 5'); $('bS').setAttribute('aria-label', SND.on ? '소리 끄기' : '소리 켜기'); if (SND.g) SND.g.gain.value = SND.on ? .8 : 0; }; SND.on = store.get('mute') !== '1'; mute(); $('bS').onclick = () => { SND.on = !SND.on; store.set('mute', SND.on ? '0' : '1'); mute(); $('bS').blur(); };
   addEventListener('resize', resize);
 }

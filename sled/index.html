@@ -30,7 +30,7 @@ h1,h2{font-family:'Black Han Sans','Gothic A1',sans-serif;font-weight:400;margin
 #hud b{font:700 clamp(38px,8vw,60px)/.95 var(--num);font-variant-numeric:tabular-nums;display:inline-block}
 #hud span{font-weight:700;color:var(--soft);margin-left:4px}
 #hud p{margin:4px 0 0;font-size:14px;color:var(--soft)}
-#hud .right{text-align:right}
+#hud .right{text-align:right}#bl{font-style:normal}
 #bar{height:5px;border-radius:3px;background:#2b435d;margin-top:7px;overflow:hidden}
 #bar i{display:block;height:100%;transform:scaleX(0);transform-origin:0 0;background:#ff5a2b}
 #tools{position:fixed;right:16px;bottom:16px;display:flex;gap:8px}
@@ -42,7 +42,7 @@ h1,h2{font-family:'Black Han Sans','Gothic A1',sans-serif;font-weight:400;margin
 @keyframes pop{0%{opacity:0;transform:scale(.6)}14%{opacity:1;transform:scale(1.06)}24%{transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 </style>
 <div id="hud" class="hide">
-  <div class="plate"><b id="dist">0</b><span>m</span><p>최고 기록 <span id="best" style="margin:0">0</span> m</p></div>
+  <div class="plate"><b id="dist">0</b><span>m</span><p><i id="bl">최고 기록</i> <span id="best" style="margin:0">0</span> m</p></div>
   <div class="plate right"><b id="spd">0</b><span>km/h</span><div id="bar"><i></i></div></div>
 </div>
 <div id="pop" aria-live="polite"></div>
@@ -71,6 +71,8 @@ canvas{opacity:0;transition:opacity .7s}canvas.on{opacity:1}
 dl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:0 0 20px;border-top:1px solid #2b435d;padding-top:14px}
 dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
 #over .go,#pause .go{width:100%}
+#home{width:100%;height:46px;margin-top:8px;background:none;color:var(--soft);font-weight:700}#home:hover{color:#fff}#home[hidden]{display:none}
+#warp{position:fixed;inset:0;background:#f4fbff;opacity:0;visibility:hidden;transition:opacity 1.1s ease-out,visibility 0s 1.1s}#warp.on{opacity:1;visibility:visible;transition:opacity .42s ease-in}
 #pause h2{font-size:34px;margin-bottom:18px}
 @media(max-height:520px){#go{padding-bottom:14px}#big{font-size:58px;margin:6px 0 0}#over .plate{padding:16px 22px}dl{margin-bottom:12px;padding-top:8px}}
 @media(pointer:coarse){.kb{display:none}}@media(pointer:fine){.tc{display:none}}
@@ -84,9 +86,10 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
 <section id="over" class="scr hide" role="dialog" aria-labelledby="why">
   <div class="plate"><h2 id="why"></h2><div id="big"></div><p id="rec"></p>
   <dl><div><dt>최고 속도</dt><dd id="oV"></dd></div><div><dt>아슬아슬</dt><dd id="oN"></dd></div><div><dt>최장 비행</dt><dd id="oJ"></dd></div></dl>
-  <button id="again" class="go">다시 타기</button></div>
+  <button id="again" class="go">다시 타기</button><button id="home" hidden>눈썰매로 돌아가기</button></div>
 </section>
 <section id="pause" class="scr hide" role="dialog" aria-labelledby="ph"><div class="plate"><h2 id="ph">잠깐 멈춤</h2><button id="resume" class="go">계속 타기</button></div></section>
+<div id="warp" aria-hidden="true"></div>
 <div id="tools"><button id="bP" aria-label="일시정지" class="hide"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="bS" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.500z"/><path id="wv" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button></div>
 
 <script src="lib/three.min.js"></script>
@@ -95,6 +98,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
 <script src="js/things.js"></script>
 <script src="js/gate.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/space.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
