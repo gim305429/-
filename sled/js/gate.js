@@ -16,13 +16,21 @@ function drawBanner(c, tall) {
   const q = g.createLinearGradient(0, H / 2 - 7, 0, H / 2 + 7); q.addColorStop(0, '#0000'); q.addColorStop(.45, '#0000001c'); q.addColorStop(.55, '#ffffff26'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(0, H / 2 - 7, W, 14);
   g.fillStyle = '#8d8f92'; for (const x of [26, W - 26]) for (const y of [26, H - 26]) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = '#8d8f92'; }
 }
-/* 이용 안내: 인쇄한 규칙 밑에 매직으로 적은 오늘 기록 */
+/* 외계어. 글꼴이 아니라 직접 그은 획이다. l: 선, a: 호, d: 점 (칸 하나를 0~1로 본 좌표) */
+const ALIEN = [
+  [['a', .5, .42, .3, -2.6, 2.2], ['l', .5, .42, .5, 1], ['d', .5, .42, .07]], [['l', .15, .1, .85, .1], ['l', .32, .1, .15, .95], ['l', .68, .1, .85, .6], ['d', .55, .82, .08]], [['a', .5, .75, .34, 3.14, 6.28], ['l', .5, .05, .5, .75], ['l', .3, .22, .7, .22]],
+  null, [['l', .2, .05, .2, .95], ['a', .2, .5, .5, -1.1, 1.1], ['d', .45, .5, .08]], [['a', .35, .3, .22, 0, 6.28], ['a', .66, .74, .2, 0, 6.28], ['l', .82, .1, .18, .92]], [['l', .5, .0, .12, .6], ['l', .5, .0, .88, .6], ['l', .12, .6, .88, .6], ['l', .5, .6, .5, 1]], [['a', .5, .2, .36, .2, 2.94], ['a', .5, .62, .36, .2, 2.94], ['d', .5, .08, .07]],
+  null, [['l', .1, .5, .9, .5], ['a', .5, .5, .4, 1.57, 4.71], ['l', .5, .1, .8, .1], ['d', .74, .8, .08]], [['l', .2, 1, .2, .3], ['a', .42, .3, .22, 3.14, 6.28], ['l', .64, .3, .64, .7], ['l', .64, .7, .92, .7], ['d', .42, .62, .07]], [['a', .5, .5, .42, .5, 5.8], ['l', .5, .28, .5, .72], ['l', .28, .5, .72, .5]]];
+function drawAlien(g, x, y, w, h, gap) { for (const c of ALIEN) { if (!c) { x += gap * .6; continue; } for (const [k, a, b, p, q, r] of c) { g.beginPath(); if (k === 'l') { g.moveTo(x + a * w, y + b * h); g.lineTo(x + p * w, y + q * h); g.stroke(); } else if (k === 'a') { g.ellipse(x + a * w, y + b * h, p * w, p * w, 0, q, r); g.stroke(); } else { g.arc(x + a * w, y + b * h, p * w, 0, 7); g.fill(); } } x += w + gap; } }
+function drawArrow(g, x, y, w, d) { const t = x + (d > 0 ? w : 0), h = w * .3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.moveTo(t - d * h, y - h * .9); g.lineTo(t, y); g.lineTo(t - d * h, y + h * .9); g.stroke(); }
+/* 이용 안내: 인쇄한 규칙, 누군가 끼워 넣은 4번, 그 밑에 매직으로 적은 최고 기록 */
 function drawBoard(c, best) {
-  const g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#f4f4ef'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b4aa0'; g.fillRect(0, 0, W, H * .2); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 ${H * .115}px ${F2}`; g.fillText('이용 안내', W / 2, H * .105);
-  g.textAlign = 'left'; g.fillStyle = '#1c1f24'; ['1. 브레이크는 없습니다.', '2. 부딪히면 끝납니다.', '3. 붕어빵은 못 먹습니다.'].forEach((t, i) => { g.font = `700 ${H * .083}px ${F2}`; const y = H * (.3 + i * .125); g.fillText(t, W * .07, y); });
-  g.strokeStyle = '#b9bcc0'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.moveTo(W * .06, H * .665); g.lineTo(W * .94, H * .665); g.stroke(); g.setLineDash([]);
-  g.save(); g.translate(W * .08, H * .83); g.rotate(-.035); g.fillStyle = '#c4161c'; const t = best ? `최고 기록 ${best.toLocaleString('ko-KR')} m` : '최고 기록 아직 없음'; fitText(g, t, W * .84, H * .2, F3); g.fillText(t, 0, 0); g.restore();
-  g.strokeStyle = '#2b3038'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
+  const g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#f4f4ef'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b4aa0'; g.fillRect(0, 0, W, 168); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `800 98px ${F2}`; g.fillText('이용 안내', W / 2, 88);
+  g.textAlign = 'left'; g.fillStyle = g.strokeStyle = '#1c1f24'; g.font = `700 71px ${F2}`; ['1. 브레이크는 없습니다.', '2. 부딪히면 끝납니다.', '3. 붕어빵은 못 먹습니다.', '4.'].forEach((t, i) => g.fillText(t, 72, 252 + i * 104));
+  g.lineCap = g.lineJoin = 'round'; g.lineWidth = 8; drawAlien(g, 158, 532, 52, 62, 19); g.lineWidth = 10; [-1, -1, 1].forEach((d, i) => drawArrow(g, 164 + i * 128, 658, 84, d));
+  g.strokeStyle = '#b9bcc0'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.moveTo(W * .06, 736); g.lineTo(W * .94, 736); g.stroke(); g.setLineDash([]);
+  g.save(); g.translate(W * .08, 878); g.rotate(-.035); g.fillStyle = '#c4161c'; const t = best ? `최고 기록 ${best.toLocaleString('ko-KR')} m` : '최고 기록 아직 없음'; fitText(g, t, W * .84, 172, F3); g.fillText(t, 0, 0); g.restore();
+  g.lineCap = 'butt'; g.lineJoin = 'miter'; g.strokeStyle = '#2b3038'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
 }
 /* 네 귀퉁이를 당겨 맨 천: 가운데가 처지고 모서리에서 주름이 뻗는다 */
 function clothGeo(w, h) {
@@ -37,9 +45,9 @@ function buildGate() {
   GATE.mat = patch(new THREE.MeshStandardMaterial({ roughness: .62, side: THREE.DoubleSide }), { key: 'cloth', vm: 'transformed.z+=(sin(uTime*1.7+position.x*.9)*.09+sin(uTime*3.1+position.x*2.3+position.y)*.03)*(1.-pow(abs(uv.x*2.-1.),4.));', vp: 'uniform float uTime;', fl: 'outgoingLight+=diffuseColor.rgb*uSunE*.2;' });
   GATE.bm = patch(new THREE.MeshStandardMaterial({ roughness: .45 }), { key: 'board' });
   /* 안내판 */
-  const bc = GATE.bc = canv(1024, 860); drawBoard(bc, G.best); GATE.bm.map = ctex(bc);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.04), GATE.bm), wood = { c: '#8a6a47', ro: .85, sn: .4 }, body = new THREE.Mesh(merge([part(boxG(1.28, 1.08, .035), { p: [0, 1.28, -.02], c: '#d9dbd8', ro: .6, sn: .3 }), part(boxG(.07, 1.95, .06), { p: [-.42, .8, -.065], ...wood }), part(boxG(.07, 1.95, .06), { p: [.42, .8, -.065], ...wood })]), objMat);
-  face.position.set(0, 1.28, .001); face.receiveShadow = body.receiveShadow = true; const dr = new THREE.Mesh(driftGeo(), snowMaterial(0)); dr.scale.set(.95, .2, .6); dr.receiveShadow = true; b.add(face, body, dr); body.castShadow = true; GATE.prox.push([castProxy(body), body, b]);
+  const bc = GATE.bc = canv(1024, 1024); drawBoard(bc, G.best); GATE.bm.map = ctex(bc);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.24), GATE.bm), wood = { c: '#8a6a47', ro: .85, sn: .4 }, body = new THREE.Mesh(merge([part(boxG(1.28, 1.28, .035), { p: [0, 1.22, -.02], c: '#d9dbd8', ro: .6, sn: .3 }), part(boxG(.07, 1.95, .06), { p: [-.42, .8, -.065], ...wood }), part(boxG(.07, 1.95, .06), { p: [.42, .8, -.065], ...wood })]), objMat);
+  face.position.set(0, 1.22, .001); face.receiveShadow = body.receiveShadow = true; const dr = new THREE.Mesh(driftGeo(), snowMaterial(0)); dr.scale.set(.95, .2, .6); dr.receiveShadow = true; b.add(face, body, dr); body.castShadow = true; GATE.prox.push([castProxy(body), body, b]);
   layoutGate();
 }
 function layoutGate() {
