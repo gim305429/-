@@ -123,11 +123,11 @@ function start(space) {
   $('title').classList.add('hide'); $('over').classList.add('hide'); $('hud').classList.remove('hide'); $('bP').classList.remove('hide');
 }
 function over() {
-  G.mode = 'over'; const B = STG.space ? 'best2' : 'best', d = floor(P.s), nb = d > G[B]; $('why').textContent = TYPES[P.dead].msg; $('big').innerHTML = `${fmt(d)}<small>m</small>`;
+  CTL.pads.clear(); syncDir();   G.mode = 'over'; const B = STG.space ? 'best2' : 'best', d = floor(P.s), nb = d > G[B]; $('why').textContent = TYPES[P.dead].msg; $('big').innerHTML = `${fmt(d)}<small>m</small>`;
   $('rec').textContent = nb ? (G[B] ? `신기록! 이전 기록보다 ${fmt(d - G[B])} m 더` : '첫 기록이에요') : `최고 기록까지 ${fmt(G[B] - d)} m`; if (nb) { G[B] = d; store.set(B, d); SFX.mile(); if (B === 'best') inkGate(); }
   $('oV').textContent = `${floor(P.top * 3.6)} km/h`; $('oN').textContent = `${P.near}번`; $('oJ').textContent = `${floor(P.jump)} m`; $('best').textContent = fmt(G[B]); $('over').classList.remove('hide'); $('hud').classList.add('hide'); G.ot = G.t; setTimeout(() => G.mode === 'over' && $('again').focus({ preventScroll: true }), 420);
 }
-function pause(on) { if (on && G.mode === 'play') { G.mode = 'pause'; $('pause').classList.remove('hide'); setTimeout(() => G.mode === 'pause' && $('resume').focus({ preventScroll: true }), 420); if (SND.c) SND.c.suspend(); } else if (!on && G.mode === 'pause') { G.mode = 'play'; $('pause').classList.add('hide'); document.activeElement?.blur?.(); if (SND.c) SND.c.resume(); G.last = 0; } }
+function pause(on) { if (on && G.mode === 'play') { letGo(); G.mode = 'pause'; $('pause').classList.remove('hide'); setTimeout(() => G.mode === 'pause' && $('resume').focus({ preventScroll: true }), 420); if (SND.c) SND.c.suspend(); } else if (!on && G.mode === 'pause') { G.mode = 'play'; $('pause').classList.add('hide'); document.activeElement?.blur?.(); if (SND.c) SND.c.resume(); G.last = 0; } }
 
 /* ---------- 한 프레임 ---------- */
 function rebase() { const n = floor(P.s / 200) * 200; if (n === O.s) return; const d = n - O.s; shiftPuffs(SL * d, d); O.s = n; }
@@ -208,19 +208,6 @@ function adapt(ms) {
 }
 function frame(t) { if (!G.loop) return; requestAnimationFrame(frame); const ms = G.last ? t - G.last : 16; G.last = t; if (document.hidden || G.mode === 'pause' && G.held) return; G.held = G.mode === 'pause'; const dt = min(.05, ms / 1000); if (G.mode !== 'pause') update(dt); draw(dt); adapt(ms); }
 
-/* ---------- 입력 ---------- */
-function bindInput() {
-  const K = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-  addEventListener('keydown', e => { if (K[e.code]) { if (!e.repeat) secret(K[e.code]); IN[K[e.code]] = 1; IN.drag = null; e.preventDefault(); } else if (e.repeat) return; else if (e.code === 'KeyP' || e.code === 'Escape') pause(G.mode === 'play'); else if (e.code === 'KeyM') $('bS').click(); else if ((e.code === 'Space' || e.code === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) { if (G.mode === 'title' || G.mode === 'over' && G.t - G.ot > .3) start(STG.space); else if (G.mode === 'pause') pause(false); } });
-  addEventListener('keyup', e => { if (K[e.code]) IN[K[e.code]] = 0; }); addEventListener('blur', () => { IN.l = IN.r = 0; pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); G.last = 0; });
-  const st = $('stage'); st.addEventListener('pointerdown', e => { if (G.mode === 'crash') secret(e.clientX < innerWidth / 2 ? 'l' : 'r'); if (G.mode !== 'play') return; IN.drag = { id: e.pointerId, x: e.clientX }; IN.st = 0; try { st.setPointerCapture(e.pointerId); } catch { } });
-  st.addEventListener('pointermove', e => { const d = IN.drag; if (!d || d.id !== e.pointerId) return; const w = clamp(innerWidth * .13, 46, 90); let q = (e.clientX - d.x) / w; if (abs(q) > 1) { d.x = e.clientX - sign(q) * w; q = sign(q); } IN.st = q; });
-  for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => { if (IN.drag) { IN.drag = null; IN.st = 0; } }); st.addEventListener('contextmenu', e => e.preventDefault());
-  $('go').onclick = () => start(false); $('again').onclick = () => start(STG.space); $('home').onclick = () => start(false); $('resume').onclick = () => pause(false); $('bP').onclick = () => pause(G.mode === 'play');
-  const mute = () => { $('wv').setAttribute('d', SND.on ? 'M15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11' : 'M16 9.500l5 5M21 9.500l-5 5'); $('bS').setAttribute('aria-label', SND.on ? '소리 끄기' : '소리 켜기'); if (SND.g) SND.g.gain.value = SND.on ? .8 : 0; }; SND.on = store.get('mute') !== '1'; mute(); $('bS').onclick = () => { SND.on = !SND.on; store.set('mute', SND.on ? '0' : '1'); mute(); $('bS').blur(); };
-  addEventListener('resize', resize);
-}
-
 /* ---------- 준비 ---------- */
 async function init() {
   const go = $('go'), say = $('say'), step = m => { say.textContent = m; return new Promise(r => setTimeout(r, 16)); }; $('best').textContent = fmt(G.best);
@@ -238,6 +225,6 @@ async function init() {
   await buildThings(step); await step('현수막 거는 중'); const ink = gateFonts(); await Promise.race([ink, new Promise(r => setTimeout(r, 2500))]); buildGate(); ink.then(inkGate); buildPuffs(); buildFall(FALL.n = coarse ? 700 : 1500); buildTrail(); await step('거의 다 됐어요'); G.day0 = 0; resetGen(); resetPlayer(); updateChunks(0, true); G.mode = 'title'; resize(); bindInput();
   /* 셰이더를 미리 데워 첫 등장 때 멈칫하지 않게 */
   camS.k = 0; update(.001); POOLALL.forEach((g, i) => { g.userData.v = g.visible; g.visible = true; g.position.set((i % 9 - 4) * 2, -8, -30); }); draw(.001); POOLALL.forEach(g => g.visible = g.userData.v); GEN.act.forEach(a => a.g.visible = true);
-  say.textContent = coarse ? '화면을 누르면 출발' : '스페이스바를 누르면 출발'; go.disabled = false; R3.domElement.classList.add('on'); if (G.loop) requestAnimationFrame(frame);
+  go.disabled = false; $('cfg').classList.remove('hide'); showCtl(); R3.domElement.classList.add('on'); if (G.loop) requestAnimationFrame(frame);
 }
 init();
