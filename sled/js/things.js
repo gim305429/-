@@ -79,7 +79,18 @@ function addBooster(r) {
 /* k: 1 부스터, 0.4 꺼지는 중, 0 꺼짐 */
 function poseBooster(r, k) { r.fire.visible = k > 0; if (k > 0) { const z = k * rnd(.8, 1.15), w = .7 + k * .45; r.fire.scale.set(1, 1, z); r.fire.position.z = .86 * (1 - z); r.fire.material.opacity = 1; r.fire.position.y = rnd(-.006, .006) * w; } }
 function dressRig(r, i) { r.suit = i; r.up.geometry = suitGeo(i)[0]; r.scarf.dye(SUITS[i][3]); }
-function dropRig(r) { for (const [p] of r.prox) SH.remove(p); for (const o of [r.g, r.rider, r.sled]) o.removeFromParent(); r.scarf.geometry.dispose(); }
+/* 실력 룰의 다른 사람: 반투명. 깊이를 먼저 그려서 겹친 팔다리가 속까지 비치지 않게 한다 */
+function setGhost(r, on) {
+  if (!!r.ghost === on) return; const M = [r.sled, r.up, r.low, r.kick, r.scarf];
+  if (!r.gm) {
+    const mk = (key, side) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, side, transparent: true, opacity: .4, depthWrite: false, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), { rm: 1, key });
+    const dm = setGhost.d ||= new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+    r.gm = [mk('ghost', THREE.FrontSide), mk('ghostS', THREE.DoubleSide)]; r.gd = M.map(m => { const d = new THREE.Mesh(m.geometry, dm); d.renderOrder = 5; d.frustumCulled = m.frustumCulled; m.add(d); return d; });
+  }
+  r.ghost = on; for (const m of M) { const s = m === r.scarf; m.material = on ? r.gm[+s] : s ? makeScarf.mat : objMat; m.renderOrder = on ? 5.1 : -3; } for (const d of r.gd) d.visible = on;
+}
+function tintGhost(r, a) { for (const m of r.gm) { m.opacity = a; m.envMap = objMat.envMap; m.envMapIntensity = objMat.envMapIntensity; } }
+function dropRig(r) { if (r.gm) for (const m of r.gm) m.dispose(); for (const [p] of r.prox) SH.remove(p); for (const o of [r.g, r.rider, r.sled]) o.removeFromParent(); r.scarf.geometry.dispose(); }
 /* 발차기: 0.08초에 뻗고 0.2초 버틴 뒤 접는다 */
 const kickEnv = t => t < .08 ? t / .08 : t < .28 ? 1 : max(0, 1 - (t - .28) / .16);
 function poseKick(r, t) { const k = kickEnv(t); r.kick.visible = k > 0; r.low.visible = k <= 0; if (k > 0) r.kick.scale.set(lerp(.3, 1.28, k), 1, 1); }

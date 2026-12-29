@@ -23,7 +23,7 @@ function resetGen() {
   put('dance', 126, 10.9); put('fish', 150, 10.7, { rot: -.3 }); put('dance', 120, -10.9); put('fish', 172, -10.7, { rot: .3 }); put('dance', 206, 10.9); GEN.next = 232; GEN.safe = -3; GEN.open = { '-1': 0, 1: 0 };
 }
 function spawnRow(s) {
-  const r = GEN.R, d = 1 - exp(-s / 2600), v = vAt(s), half = lerp(2.7, 1.75, d) + STG.hw - .3 + (MP.on ? .9 : 0), sp = STG.space ? 1 : undefined, tgap = lerp(1.75, .72, d) * lerp(.85, 1.2, r()) * (MP.on ? 1.15 : 1), gap = max(20, v * tgap);
+  const r = GEN.R, d = 1 - exp(-s / 2600), v = vAt(s), half = lerp(2.7, 1.75, d) + STG.hw - .3 + (MP.on && MP.rule < 2 ? .9 : 0), sp = STG.space ? 1 : undefined, tgap = lerp(1.75, .72, d) * lerp(.85, 1.2, r()) * (MP.on && MP.rule < 2 ? 1.15 : 1), gap = max(20, v * tgap);
   const latV = (8 + v * .2) * .5, sh = min(11, latV * tgap); const far = STG.inn - half - .05, n0 = GEN.act.length; GEN.safe = clamp(GEN.safe + (r() * 2 - 1) * sh, -far, far); const S = GEN.safe, L = S - half + HALF, Rm = HALF - (S + half);      // 양쪽 남는 폭
   const ok = Object.keys(TYPES).filter(k => TYPES[k].space === sp && !(MP.on && k === 'ball') && TYPES[k].from <= s && free(k) && !TYPES[k].ramp && k !== GEN.last), pick = () => ok[floor(r() * ok.length)], any = [];
   const sideOf = need => { const a = L > need * 2, b = Rm > need * 2; if (!a && !b) return 0; return a && b ? (r() < L / (L + Rm) ? -1 : 1) : a ? -1 : 1; }, range = (sd, need) => sd < 0 ? [-HALF + need * .6, S - half - need] : [S + half + need, HALF - need * .6];
@@ -95,7 +95,7 @@ function checkHit(p) {
   for (const a of GEN.act) { const T = TYPES[a.k]; if (T.ramp || a.gone || abs(a.s - p.s) > 5) continue;
     const c = cos(a.rot * (T.move ? 0 : 1)), s = sin(a.rot * (T.move ? 0 : 1)); let gap = 9;
     for (const [lx, lz, r, top] of T.cols) { const ox = a.u + lx * c + lz * s, os = a.s - (lz * c - lx * s), du = abs(ox - p.u) - STG.hw, ds = max(0, abs(os - p.s) - .55); gap = min(gap, du - r); if (h < top && du < r && du * abs(du) + ds * ds < r * r) return a; }
-    if (me && !a.passed && p.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k.endsWith('pen') + (a.k === 'penguin') && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin' || a.k === 'spen') G.pn = G.t; p.near++; if (!MP.on) pop(T.near); else if (MP.rule && p.stk < 2) { p.gz += .12; pop('아슬아슬', 1); } SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
+    if (me && !a.passed && p.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k.endsWith('pen') + (a.k === 'penguin') && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin' || a.k === 'spen') G.pn = G.t; p.near++; if (!MP.on || MP.rule === 2) pop(T.near); else if (MP.rule === 1 && p.stk < 2) { p.gz += .12; pop('아슬아슬', 1); } SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
   }
   return null;
 }
@@ -108,7 +108,7 @@ function throwRig(r, p, k, a) {
   poseKick(r, 9); world.attach(r.rider); world.attach(veh); const b = mk(r.rider, .5, .34, (k === 'ufo' ? 13 : 5.5) + min(6, v * .09), 6, 1); b.w.x = -7; BODY.list.push(b, mk(veh, .25, SOFT[k] ? .22 : .12, 4 + min(5, v * .07), 9, 0)); p.body = b;
   const h = r.g.position, near = p === P ? 1 : .4; for (let i = 0; i < 70 * near; i++) puff(h.x + rnd(-.7, .7), h.y + rnd(.1, 1), h.z + rnd(-1.4, .4), rnd(-7, 7), rnd(1, 9), rnd(-11, 3) - v * .12, rnd(.5, 1.25), rnd(.25, .6), rnd(1.3, 3), .6, 0, 1.7);
   for (let i = 0; i < 150 * near; i++) puff(h.x, h.y + .5, h.z, rnd(-8, 8), rnd(2, 11), rnd(-14, 4), rnd(.7, 1.6), .05, .035, 1, 1, .4);
-  if (a && a.g && (k === 'penguin' || k === 'spen')) a.fly = { t: 0, p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
+  if (a && a.g && p === P && (k === 'penguin' || k === 'spen')) a.fly = { t: 0, p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
 }
 /* 날아간 썰매와 사람을 다시 태운다 */
 function seatRig(r) { r.g.add(r.sled, r.rider); const o3 = [r.sled, r.rider]; if (r === ME && SP.ready) { r.g.add(SP.ship); o3.push(SP.ship); } for (const o of o3) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); } r.g.scale.setScalar(1); r.g.visible = true; poseKick(r, 9); }
@@ -208,7 +208,7 @@ function draw(dt) {
   const s = F.s + 46, sm = sunLight.shadow, c = _lc.set(cx(s) * .6 + cx(F.s) * .4, Yo(s) + 1, -(s - O.s)), r = LB.r.crossVectors(_Y, env.dir).normalize(), u = LB.u.crossVectors(env.dir, r), tx = 160 / sm.mapSize.x, ty = 116 / sm.mapSize.y, a = c.dot(r), b = c.dot(u); c.addScaledVector(r, round(a / tx) * tx - a).addScaledVector(u, round(b / ty) * ty - b); LB.c.copy(c);
   sunLight.target.position.copy(c); sunLight.position.copy(c).addScaledVector(env.dir, 190); sunLight.target.updateMatrixWorld(); sunLight.castShadow = true;
   if (!STG.space) updateForest(cs, cam.position.x, G.lod * G.lod, FR.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)));
-  for (const r of RIGS) for (const [q, m] of r.prox) q.visible = r.g.visible && m.visible; if (SP.shp) SP.shp.visible = hero.visible && STG.space; for (const g of POOLALL) for (const p of g.prox) p[0].visible = g.visible && p[1].visible;
+  for (const r of RIGS) for (const [q, m] of r.prox) q.visible = r.g.visible && m.visible && !r.ghost; if (SP.shp) SP.shp.visible = hero.visible && STG.space; for (const g of POOLALL) for (const p of g.prox) p[0].visible = g.visible && p[1].visible;
   { const hx = cx(F.s) + F.u, hy = F.y + SL * O.s, hz = -(F.s - O.s); lamp.position.set(hx, hy + 2.6, hz + 1.5); lamp.target.position.set(cx(F.s + 26) * .5 + hx * .5, Yo(F.s + 26) + camS.h + .4, -(F.s + 26 - O.s)); lamp.target.updateMatrixWorld(); }
   const vc = G.mode === 'play' && !F.body ? F.v * F.mul : 0; FALL.off = FALL.off || V3(); FALL.off.x += .9 * dt; FALL.off.y += 1.6 * dt; const B = FALL.u.uBox.value, yy = cam.position.y - SL * O.s, md = (q, m) => ((q % m) + m) % m; FALL.u.uOff.value.set(md(cam.position.x + FALL.off.x, B.x), md(yy + FALL.off.y, B.y), md(-cs, B.z)); FALL.u.uVel.value.set(-.9, -1.6 + SL * vc, vc); FALL.u.uShut.value = calm ? .004 : .016;
   const sp = _o.copy(env.dir).multiplyScalar(1000).applyQuaternion(_qi.copy(cam.quaternion).invert()), fr = sp.z < 0; sp.applyMatrix4(cam.projectionMatrix); _S.set(sp.x * .5 + .5, sp.y * .5 + .5); const vis = fr ? sst(1.5, .8, max(abs(sp.x), abs(sp.y) * .8)) * clamp(sunLight.intensity / 6, 0, 1) * (1 - env.night) : 0;
