@@ -61,8 +61,8 @@ function iceMaterial(kind) {                                  // 1: 트랙, 0: �
 }
 
 /* ---------- 트랙 조각 ---------- */
-const PROF = (() => { const h = []; for (let i = 0; i <= 14; i++) h.push([8.9 * i / 14, 0]); for (let i = 1; i <= 9; i++) { const u = 8.9 + 3.1 * i / 9; h.push([u, Hice(u)]); } h.push([12.18, 1.98], [12.36, 1.94], [12.5, 1.6], [12.52, .7], [12.3, -.4], [11.4, -1.3]); return [...h.slice(1).reverse().map(p => [-p[0], p[1]]), ...h]; })();
-const TRK = { n: 15, rows: 20 };
+const PROF = (() => { const h = []; for (let i = 0; i <= 3; i++) h.push([8.9 * i / 3, 0]); for (let i = 1; i <= 5; i++) { const u = 8.9 + 3.1 * i / 5; h.push([u, Hice(u)]); } h.push([12.18, 1.98], [12.36, 1.94], [12.5, 1.6], [12.52, .7], [12.3, -.4], [11.4, -1.3]); return [...h.slice(1).reverse().map(p => [-p[0], p[1]]), ...h]; })();
+const TRK = { n: 15, rows: 14 };
 function makeTrack() {
   const nx = PROF.length, g = new THREE.BufferGeometry(), I = [], n = nx * (TRK.rows + 1); for (const k of ['position', 'normal', 'su']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
   for (let j = 0; j < TRK.rows; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i; I.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx); } g.setIndex(I); g.boundingSphere = new THREE.Sphere(V3(0, 0, -20), 60);
@@ -76,29 +76,7 @@ function fillTrack(c, idx) {
 }
 
 /* ---------- 우주선과 장애물 조각 ---------- */
-function shipGeo() {
-  const m = { c: '#b9c3cc', ro: .3, me: .62, sn: 0 }, dk = { c: '#39424c', ro: .4, me: .9, sn: 0 }, P = [part(latG([[0, .1], [.42, .1], [.5, .13], [.82, .19], [1.16, .3], [1.22, .35], [1.2, .4], [1.06, .44], [.74, .52], [.58, .55], [.54, .53], [.5, .47], [0, .46]], 64), m), part(torG(.56, .028, PI * 2, 48), { p: [0, .55, 0], r: [HX, 0, 0], ...dk }), part(latG([[0, .5], [.44, .5], [.49, .47]], 40), { c: '#7a2018', ro: .7, sn: 0 }), part(cylG(.36, .36, .03, 32), { p: [0, .1, 0], c: '#9ffff0', em: 6, sn: 0 })];
-  for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI; P.push(part(boxG(.008, .01, .44), { p: [sin(a) * .88, .487, cos(a) * .88], r: [.21, a, 0], ...dk })); }
-  for (const d of [-1, 1]) P.push(part(tubG([[d * .5, .5, -.42], [d * .5, .72, -.5], [d * .3, .8, -.56], [0, .82, -.58]], .018, 16, 8), { c: '#c9d2da', ro: .2, me: 1, sn: 0 }));
-  const L = []; for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI; L.push(part(sphG(.05, 10), { p: [sin(a) * 1.13, .42, cos(a) * 1.13], s: [1, .7, 1], c: ['#ff5b3a', '#ffd34a', '#4affc6', '#5aa8ff'][i % 4], em: 5, sn: 0 })); } return [merge(P), merge(L)];
-}
-function asteroidGeo(q = 1) {
-  const R = rng(21), cr = []; for (let i = 0; i < 15; i++) { const a = R() * 6.28, b = Math.acos(R() * 2 - 1); cr.push([sin(b) * cos(a), cos(b), sin(b) * sin(a), .16 + R() * R() * .42]); }
-  const f = (x, y, z) => { let d = ell(x, y, z, 0, 0, 0, 1.5, 1.22, 1.32) - nz3(x * 1.1 + 4, y * 1.1, z * 1.1) * .22 - nz3(x * 3.2, y * 3.2, z * 3.2) * .07 - nz3(x * 9, y * 9, z * 9) * .022; for (const c of cr) { const r = hypot(x - c[0] * 1.42, y - c[1] * 1.16, z - c[2] * 1.26) / c[3]; if (r < 1.5) d += c[3] * (.34 * sst(1, .3, r) - .13 * exp(-pow((r - 1.05) / .17, 2))); } return d; };
-  return merge([part(sdfGeo(f, [-2, -1.7, -1.8, 2, 1.7, 1.8], .062, (x, y, z) => [mixc(lin('#4b4540'), lin('#a19485'), clamp(nz3(x * 1.7, y * 1.7, z * 1.7) * .5 + .5 + nz3(x * 7, y * 7, z * 7) * .18, 0, 1)), .95, 0, 0, 0], 1.25, q))]);
-}
-function satGeo() {                                           // 트랙에 처박힌 인공위성
-  const gold = { c: '#d59a35', ro: .28, me: 1, sn: 0 }, wh = { c: '#e9ecee', ro: .4, sn: 0 }, P = [part(sdfGeo((x, y, z) => rbx(x, y, z, 0, 0, 0, .62, .8, .6, .05) - abs(nz3(x * 6, y * 6, z * 6)) * .035 - nz3(x * 15, y * 15, z * 15) * .01, [-.76, -.94, -.74, .76, .94, .74], .035, () => [lin('#d9a03a'), .24, 1, 0, 0], .8))];
-  for (const d of [-1, 1]) { P.push(part(cylG(.035, .035, .7, 10), { p: [d * .92, .1, 0], r: [0, 0, HX], ...wh })); for (let i = 0; i < 2; i++) { const X = d * (1.95 + i * 1.5); P.push(part(boxG(1.42, 1.25, .035), { p: [X, .1, 0], c: '#c2c8ce', ro: .35, me: .8, sn: 0 })); for (let a = 0; a < 6; a++) for (let b = 0; b < 5; b++) P.push(part(boxG(.215, .225, .012), { p: [X - .58 + a * .232, -.38 + b * .24, .021], c: (a + b) % 3 ? '#10214f' : '#17306b', ro: .12, me: .55, sn: 0 })); } }
-  P.push(part(latG([[0, 0], [.2, .03], [.4, .12], [.56, .26], [.58, .27], [.41, .14], [.2, .05], [0, .02]], 36), { p: [0, .84, .1], r: [.5, 0, 0], ...wh }), part(cylG(.012, .012, .42, 6), { p: [0, 1.06, .22], r: [.5, 0, 0], ...gold }), part(sphG(.04, 10), { p: [0, 1.25, .32], ...gold }), part(sphG(.05, 10), { p: [.45, .86, -.4], c: '#ff3420', em: 6, sn: 0 }), part(cylG(.2, .3, .3, 24), { p: [0, -.92, 0], c: '#3a3f45', ro: .4, me: .9, sn: 0 }));
-  return merge(P);
-}
-function crystalGeo() {                                       // 트랙 가장자리에 돋은 얼음 결정
-  const R = rng(8), P = [], out = [[0, 0, 2.5, .36, 0, 0]]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + R() * .5, t = .3 + R() * .5; out.push([cos(a) * (.3 + R() * .32), sin(a) * (.3 + R() * .32), .8 + R() * 1.3, .15 + R() * .17, sin(a) * t, -cos(a) * t]); }
-  for (const [x, z, h, r, rx, rz] of out) { const c = ['#bff0ff', '#8fdcf6', '#e6fbff'][floor(R() * 3)], o = { c, ro: .06, em: .1, sn: 0 }, g1 = cylG(r * .92, r, h * .78, 6).toNonIndexed(), g2 = cylG(.01, r * .92, h * .3, 6).toNonIndexed(); g1.computeVertexNormals(); g2.computeVertexNormals(); const m = new THREE.Matrix4().makeTranslation(x, -.15, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, R() * 3, rz))); P.push(part(g1, { m, p: [0, h * .39, 0], ...o }), part(g2, { m, p: [0, h * .93, 0], ...o })); }
-  return merge(P);
-}
-const iceRockGeo = () => sdfGeo((x, y, z) => ell(x, y, z, 0, 0, 0, 1, .74, .86) + nz3(x * 1.5 + 7, y * 1.5, z * 1.5) * .34 + abs(nz3(x * 2.7, y * 2.7, z * 2.7)) * .2, [-1.4, -1.2, -1.3, 1.4, 1.2, 1.3], .15, (x, y, z) => [mixc(lin('#8ea6b8'), lin('#e4eef5'), nz3(x * 2.5, y * 2.5, z * 2.5) * .5 + .5), .5, 0, .015, 0], 1.2);
+
 
 /* ---------- 만들기(처음 들어갈 때 한 번) ---------- */
 async function buildSpace() {
@@ -109,18 +87,18 @@ async function buildSpace() {
   const sc = new THREE.Scene(), gl = R3.getContext(); sc.add(sky); spaceLight(); gl.depthRange(0, 1); const pm = new THREE.PMREMGenerator(R3); SP.env = pm.fromScene(sc, 0, 50, 40000).texture; pm.dispose(); gl.depthRange(0, .9);
   sky.material.defines = { INWORLD: 1 }; sky.material.depthTest = true; sky.material.needsUpdate = true; sky.renderOrder = 101; sky.onBeforeRender = () => gl.depthRange(.9, 1); sky.onAfterRender = () => gl.depthRange(0, .9);
   SP.grp = new THREE.Group(); SP.grp.visible = false; world.add(SP.grp); SP.grp.add(sky); SP.iceMat = iceMaterial(1); SP.trk = Array.from({ length: TRK.n + 1 }, makeTrack); await rest();
-  const rk = SP.rocks = new THREE.InstancedMesh(iceRockGeo(), objMat, 260); rk.frustumCulled = false; rk.renderOrder = -1; SP.grp.add(rk); await rest();
+  const rk = SP.rocks = new THREE.InstancedMesh(model('iceRock'), objMat, 260); rk.frustumCulled = false; rk.renderOrder = -1; SP.grp.add(rk); await rest();
   /* 비행접시와 유리 헬멧 */
-  const [hull, lights] = shipGeo(), ship = SP.ship = new THREE.Group(), hm = new THREE.Mesh(hull, objMat), lm = new THREE.Mesh(lights, objMat); hm.receiveShadow = true; hm.renderOrder = lm.renderOrder = -3; ship.add(hm, lm); SP.lights = lm;
+  const hull = model('ship'), lights = model('shipLight'), ship = SP.ship = new THREE.Group(), hm = new THREE.Mesh(hull, objMat), lm = new THREE.Mesh(lights, objMat); hm.receiveShadow = true; hm.renderOrder = lm.renderOrder = -3; ship.add(hm, lm); SP.lights = lm;
   const add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, disc = (fs, r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.ShaderMaterial({ uniforms: U, ...add, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;${GL_MIST}void main(){float r=length(v);${fs}}` })); m.rotation.x = -HX; m.renderOrder = 3; return m; };
-  const glow = SP.glow = disc('float g=pow(max(0.,1.-r),2.2)*1.5+.25*smoothstep(.12,.0,abs(r-.5));gl_FragColor=vec4(vec3(.16,.95,.80)*g*(.9+.1*sin(uTime*23.)),0.);', 2.3); glow.position.y = .07; ship.add(glow); hero.add(ship); ship.visible = false; SP.shp = castProxy(hm);
+  const glow = SP.glow = disc('float g=pow(max(0.,1.-r),2.2)*1.5+.25*smoothstep(.12,.0,abs(r-.5));gl_FragColor=vec4(vec3(.16,.95,.80)*g*(.9+.1*sin(uTime*23.)),0.);', 2.3); glow.position.y = .07; ship.add(glow); hero.add(ship); ship.visible = false; SP.shp = castProxy(hm, model('ship', 1));
   const helmM = SP.helmM = patch(new THREE.MeshStandardMaterial({ color: '#dcebf5', roughness: .02, transparent: true, opacity: .13, envMap: SP.env, envMapIntensity: 2.4, depthWrite: false }), { key: 'helm', fl: 'diffuseColor.a=clamp(.10+.75*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.),0.,.8);' });
-  const helm = SP.helm = new THREE.Mesh(new THREE.SphereGeometry(.31, 32, 22), helmM); helm.position.set(0, 1.215, .1); helm.renderOrder = 7; helm.visible = false; riderG.add(helm);
+  const helm = SP.helm = new THREE.Mesh(new THREE.SphereGeometry(.31, 18, 12), helmM); helm.position.set(0, 1.215, .1); helm.renderOrder = 7; helm.visible = false; riderG.add(helm);
   SP.trailMat = new THREE.ShaderMaterial({ uniforms: U, ...add, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, vertexShader: 'attribute vec3 tr;varying vec3 t;void main(){t=tr;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 t;${GL_MIST}void main(){float a=abs(t.x),n=texture2D(uNz,vec2(t.x*.2,t.y*.12)).r;gl_FragColor=vec4(vec3(.10,.72,.66)*t.z*t.z*(exp(-a*a*5.)*.32+smoothstep(.1,.0,abs(a-.55))*.5)*(.5+n),0.);}` });
   await rest();
   /* 장애물 */
-  const G = {}, two = (k, f) => { G[k] = f(1); G[k + 'L'] = f(2.3); }; two('ast', asteroidGeo); await rest(); G.sat = satGeo(); G.crys = crystalGeo(); await rest(); const rampM = iceMaterial(0);
-  const mesh = (g, m = objMat, lo) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; if (lo) { x.hi = g; x.lo = lo; } return x; }, bowl = (r, y, z = 0) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 18), helmM); m.position.set(0, y, z); m.renderOrder = 7; return m; }, grp = (...a) => { const g = new THREE.Group(); g.add(...a); return g; };
+  const G = { ast: model('aster'), astL: model('aster', 1), sat: model('sat'), satL: model('sat', 1), crys: model('crys') }; await rest(); const rampM = iceMaterial(0);
+  const mesh = (g, m = objMat, lo) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; if (lo) { x.hi = g; x.lo = lo; } return x; }, bowl = (r, y, z = 0) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), helmM); m.position.set(0, y, z); m.renderOrder = 7; return m; }, grp = (...a) => { const g = new THREE.Group(); g.add(...a); return g; };
   const hole = `vec2 p=v;float R=length(p),sw=.30;vec2 q=vec2(p.x,p.y/.15+.12);float rd=length(q),an=atan(q.y,q.x)/6.2832;
  float ns=.45+1.1*texture2D(uNz,vec2(an*2.+uTime*.22/(.35+rd),rd*1.1)).r;float dop=1.-.55*p.x/max(R,.2);
  float front=smoothstep(.37,.45,rd)*pow(smoothstep(1.02,.42,rd),1.5)*(step(sw,R)+step(R,sw)*step(p.y,0.));
@@ -129,13 +107,13 @@ async function buildSpace() {
   const holeM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 v;${GL_MIST}void main(){${hole}c=mix(c,vec3(0.),a*(1.-step(p.y,0.)*smoothstep(.0,.3,front)));gl_FragColor=vec4(c,max(a,clamp(I*.5,0.,.8)));}` });
   const make = {
     aster: () => { const m = mesh(G.ast, objMat, G.astL), g = grp(m); m.position.y = .68; g.body = m; return g; },
-    sat: () => { const m = mesh(G.sat), g = grp(m); m.scale.setScalar(1.12); m.position.y = .82; g.body = m; return g; },
+    sat: () => { const m = mesh(G.sat, objMat, G.satL), g = grp(m); m.scale.setScalar(1.12); m.position.y = .82; g.body = m; return g; },
     crys: () => { const m = mesh(G.crys), g = grp(m); m.scale.setScalar(1.15); g.body = m; return g; },
     scow: () => { const m = mesh(GEO.cow, objMat, GEO.cowL), b = bowl(.42, 1.42, .98), h = grp(m, b), g = grp(h); m.position.y = b.position.y -= .95; m.position.y = -.95; h.scale.setScalar(1.15); g.body = h; return g; },
     spen: i => { const k = i % 3 ? 0 : 1, m = mesh(GEO.peng[k], objMat, GEO.pengL[k]), h = grp(m, bowl(.27, .99, .05)), g = grp(h); h.scale.setScalar(1.15); g.body = h; return g; },
     sfish: () => { const m = mesh(GEO.fish, objMat, GEO.fishL), h = grp(m), g = grp(h); m.scale.setScalar(1.15); g.body = h; return g; },
     hole: () => { const q = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6), holeM), d = disc('float g=pow(max(0.,1.-r),1.6);gl_FragColor=vec4(vec3(1.,.42,.12)*g*(.5+.12*sin(uTime*7.+r*18.)),0.);', 4.4); q.renderOrder = 6; d.position.y = .09; const g = grp(q, d); g.face = q; q.position.y = 1.5; return g; },
-    iramp: () => { const m = mesh(GEO.ramp, rampM), e = RAMP.w - .5, pt = (d, i) => [d * e, pow(i / 8 * .985, 1.55) * RAMP.h + .02, -i / 8 * .985 * RAMP.l], ln = d => Array.from({ length: 9 }, (_, i) => pt(d, i)), o = { c: '#35ffd8', em: 4, sn: 0 }, q = mesh(G.neon = G.neon || merge([part(tubG(ln(1), .035, 24, 6), o), part(tubG(ln(-1), .035, 24, 6), o), part(cylG(.04, .04, e * 2, 8), { p: [0, RAMP.h * .98, -RAMP.l * .985], r: [0, 0, HX], ...o })])); q.castShadow = false; m.renderOrder = -4; return grp(m, q); }
+    iramp: () => { const m = mesh(GEO.ramp, rampM), e = RAMP.w - .5, pt = (d, i) => [d * e, pow(i / 8 * .985, 1.55) * RAMP.h + .02, -i / 8 * .985 * RAMP.l], ln = d => Array.from({ length: 9 }, (_, i) => pt(d, i)), o = { c: '#35ffd8', em: 4, sn: 0 }, q = mesh(G.neon = G.neon || merge([part(tubG(ln(1), .035, 8, 4), o), part(tubG(ln(-1), .035, 8, 4), o), part(cylG(.04, .04, e * 2, 8), { p: [0, RAMP.h * .98, -RAMP.l * .985], r: [0, 0, HX], ...o })])); q.castShadow = false; m.renderOrder = -4; return grp(m, q); }
   };
   addPools(make); SP.ready = true;
 }
@@ -148,7 +126,7 @@ function spaceLight() {
 function setStage(space) {
   if (STG.space === space) return; Object.assign(STG, space ? SPACE_RULE : SNOW_RULE); FENCE.key = null; const snow = !space;
   for (const m of [...FOREST.near, ...FOREST.sh, FOREST.far, FENCE.m, FENCE.sh, BG.sky, BG.mtn, sledM, ...['pole', 'rock', 'rockF'].flatMap(k => [EDGE[k], EDGE[k].sh])]) m.visible = snow;
-  if (space) { JOB.it = null; for (const c of chunks) { c.idx = -99; c.mesh.visible = false; c.trees = []; } GATE.g.visible = GATE.b.visible = false; for (const p of GATE.prox) p[0].visible = false; for (const t of SP.trk) t.idx = -99; spaceLight(); for (const m of [objMat, scarf.material, EDGE.domeM]) m.envMap = SP.env; objMat.envMapIntensity = 1.7; } else U.uFog.value = U.uDust.value = 1;
+  if (space) { JOB.it = null; for (const c of chunks) { c.idx = -99; c.mesh.visible = false; c.trees = []; } GATE.g.visible = GATE.b.visible = false; for (const p of GATE.prox) p[0].visible = false; for (const t of SP.trk) t.idx = -99; spaceLight(); for (const m of [objMat, makeScarf.mat, EDGE.domeM]) m.envMap = SP.env; objMat.envMapIntensity = 1.7; } else U.uFog.value = U.uDust.value = 1;
   SP.grp.visible = SP.ship.visible = SP.helm.visible = space; TRAIL.mesh.material = space ? SP.trailMat : TRAIL.mat; $('bl').textContent = space ? '우주 최고 기록' : '최고 기록'; $('best').textContent = fmt(space ? G.best2 : G.best); $('home').hidden = snow; $('again').textContent = space ? '우주에서 다시' : '다시 타기';
 }
 function resetSpaceGen() { put('crys', 70, -8.6); put('crys', 70, 8.6); put('aster', 104, -3.6); put('crys', 112, 10.6); put('scow', 138, 0, { lo: 1.5, hi: 8, w: .7 }); put('crys', 146, -10.6); put('sat', 176, -5.4, { rot: .3 }); put('crys', 184, 10.6); GEN.next = 222; GEN.safe = 2.5; GEN.open = { '-1': 0, 1: 0 }; }
@@ -175,8 +153,8 @@ function spaceThing(a, g, dt, t) {                            // 우주 장애�
 function holePull(dt) { for (const a of GEN.act) if (a.k === 'hole') { const ds = a.s - P.s; if (ds > -4 && ds < 36) { const du = a.u - P.u; P.vu += du / (abs(du) + 1.2) * 27 * exp(-abs(du) / 4.6) * sst(36, 6, ds) * dt; } } }
 
 /* ---------- 비밀 신호: 납치되는 동안 왼쪽 왼쪽 오른쪽 ---------- */
-function secret(c) {
-  if (G.mode !== 'crash' || P.dead !== 'ufo' || G.code) return; G.seq = (G.seq + c).slice(-3); const n = G.seq === 'llr' ? 3 : G.seq.endsWith('ll') ? 2 : c === 'l' ? 1 : 0; if (n) tone([523, 659, 988][n - 1], 0, .3, .16, 'square'); else tone(170, 0, .2, .12, 'square');
+function secret(c) {                                          // 여럿이 탈 때는 잠겨 있다
+  if (MP.on || G.mode !== 'crash' || P.dead !== 'ufo' || G.code) return; G.seq = (G.seq + c).slice(-3); const n = G.seq === 'llr' ? 3 : G.seq.endsWith('ll') ? 2 : c === 'l' ? 1 : 0; if (n) tone([523, 659, 988][n - 1], 0, .3, .16, 'square'); else tone(170, 0, .2, .12, 'square');
   if (n === 3) { G.code = 1; [988, 1319, 1568, 1976].forEach((f, i) => tone(f, .12 + i * .08, .4, .13)); pop('외계인이 알아들었어요', 1); }
 }
 async function warp() {

@@ -60,7 +60,7 @@ function layoutGate() {
   for (const m of [cloth, pol]) GATE.prox.push([castProxy(m), m, g]);
 }
 function placeGate() {
-  const on = P.s < 45; GATE.g.visible = on; GATE.b.visible = on && GATE.side; for (const p of GATE.prox) p[0].visible = p[2].visible; if (!on) return;
+  const on = P.s < 45; GATE.g.visible = on; GATE.b.visible = on && GATE.side && !MP.on; for (const p of GATE.prox) p[0].visible = p[2].visible; if (!on) return;
   GATE.g.position.set(0, Yo(GATE.s) + Hrel(0, GATE.s), -(GATE.s - O.s)); const s = .9, x = -3.75; GATE.b.position.set(x, gy(x, s) - .03, -(s - O.s)); GATE.b.rotation.set(0, .34, -.03);
 }
 /* 글꼴이 늦게 도착하면 다시 그린다 */

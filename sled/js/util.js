@@ -65,54 +65,8 @@ function puffTex() {
   const t = dataTex(d, n, n); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
-/* ---------- SDF 기본형 ---------- */
-const sph = (x, y, z, a, b, c, r) => hypot(x - a, y - b, z - c) - r;
-const ell = (x, y, z, a, b, c, p, q, r) => { x -= a; y -= b; z -= c; const k0 = hypot(x / p, y / q, z / r), k1 = hypot(x / (p * p), y / (q * q), z / (r * r)); return k1 < 1e-6 ? -min(p, q, r) : k0 * (k0 - 1) / k1; };
-const cap = (x, y, z, A, B, ra, rb) => { const bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2], px = x - A[0], py = y - A[1], pz = z - A[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1); cap.t = t; return hypot(px - bx * t, py - by * t, pz - bz * t) - lerp(ra, rb === undefined ? ra : rb, t); };
-const rbx = (x, y, z, a, b, c, p, q, r, k) => { const X = abs(x - a) - p + k, Y = abs(y - b) - q + k, Z = abs(z - c) - r + k; return hypot(max(X, 0), max(Y, 0), max(Z, 0)) + min(max(X, Y, Z), 0) - k; };
-const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
-const smax = (a, b, k) => -smin(-a, -b, k);
-
 const _c = new Map(), lin = hex => { let v = _c.get(hex); if (!v) { const c = new THREE.Color(hex); _c.set(hex, v = [c.r, c.g, c.b]); } return v; };
 const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-
-/* SDF -> 부드러운 메시(surface nets) + 구석 음영(AO)을 정점색에 굽기
-   mat(x,y,z) => [색(linear rgb), 거칠기, 금속, 발광, 눈쌓임] */
-function sdfGeo(f, bb, cell, mat, ao = 1, q = 1) {                // q>1: 먼 거리와 그림자용 저밀도 메시
-  const fine = cell; cell *= q;
-  const [x0, y0, z0, x1, y1, z1] = bb, nx = ceil((x1 - x0) / cell) + 1, ny = ceil((y1 - y0) / cell) + 1, nz = ceil((z1 - z0) / cell) + 1, nxy = nx * ny, g = new Float32Array(nxy * nz), B = 6, R = B * cell * 1.5;
-  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
-    const d = f(x0 + (i + B / 2) * cell, y0 + (j + B / 2) * cell, z0 + (k + B / 2) * cell), far = abs(d) > R;
-    for (let c = k; c < min(k + B, nz); c++) for (let b = j; b < min(j + B, ny); b++) for (let a = i; a < min(i + B, nx); a++) g[a + b * nx + c * nxy] = far ? d : f(x0 + a * cell, y0 + b * cell, z0 + c * cell);
-  }
-  const id = new Int32Array(nxy * nz).fill(-1), P = [], I = [];
-  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], v = new Float32Array(8);
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const o = i + j * nx + k * nxy; let m = 0;
-    for (let q = 0; q < 8; q++) { v[q] = g[o + (q & 1) + (q >> 1 & 1) * nx + (q >> 2) * nxy]; if (v[q] < 0) m++; }
-    if (m === 0 || m === 8) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); sx += lerp(a & 1, b & 1, t); sy += lerp(a >> 1 & 1, b >> 1 & 1, t); sz += lerp(a >> 2, b >> 2, t); n++; }
-    id[o] = P.length / 3; P.push(x0 + (i + sx / n) * cell, y0 + (j + sy / n) * cell, z0 + (k + sz / n) * cell);
-  }
-  const quad = (a, b, c, d, fl) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; fl ? I.push(a, b, c, a, c, d) : I.push(a, c, b, a, d, c); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const o = i + j * nx + k * nxy, s = g[o] < 0;
-    if (s !== g[o + 1] < 0) quad(id[o - nx - nxy], id[o - nxy], id[o], id[o - nx], s);
-    if (s !== g[o + nx] < 0) quad(id[o - nxy - 1], id[o - 1], id[o], id[o - nxy], s);
-    if (s !== g[o + nxy] < 0) quad(id[o - 1 - nx], id[o - nx], id[o], id[o - 1], s);
-  }
-  const n = P.length / 3, N = new Float32Array(n * 3), C = new Float32Array(n * 3), M = new Float32Array(n * 4), e = fine * .6;
-  for (let i = 0; i < n; i++) {
-    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e); const l = 1 / (hypot(a, b, c) || 1); a *= l; b *= l; c *= l;
-    N[i * 3] = a; N[i * 3 + 1] = b; N[i * 3 + 2] = c;
-    let w = 1; for (const h of [2.2, 5, 11]) w *= lerp(1, clamp(f(x + a * h * fine, y + b * h * fine, z + c * h * fine) / (h * fine) + .12, 0, 1), .5 * ao);
-    const m = mat(x, y, z); C[i * 3] = m[0][0] * w; C[i * 3 + 1] = m[0][1] * w; C[i * 3 + 2] = m[0][2] * w; M[i * 4] = m[1]; M[i * 4 + 1] = m[2] || 0; M[i * 4 + 2] = m[3] || 0; M[i * 4 + 3] = m[4] === undefined ? .5 : m[4];
-  }
-  const G = new THREE.BufferGeometry();
-  G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.setAttribute('rm', new THREE.BufferAttribute(M, 4)); G.setIndex(I);
-  return G;
-}
 
 /* 여러 부품을 정점색/재질 속성을 가진 한 덩어리로 합치기 */
 const part = (geo, o = {}) => ({ geo, ...o });
@@ -136,3 +90,17 @@ function merge(parts) {
 const boxG = (x, y, z) => new THREE.BoxGeometry(x, y, z), cylG = (a, b, h, n = 20) => new THREE.CylinderGeometry(a, b, h, n), sphG = (r, n = 20) => new THREE.SphereGeometry(r, n, ceil(n * .7)), torG = (r, t, a = PI * 2, n = 32) => new THREE.TorusGeometry(r, t, 10, n, a), latG = (pts, n = 40) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n);
 const tubG = (pts, r, n = 32, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, k);
 function extG(pts, depth, bevel = .01) { const s = pts instanceof THREE.Shape ? pts : new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 24 }); }
+
+/* 미리 조각해 감축해 둔 모델(js/models.js) 풀기 */
+const _mc = {}, b64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+function model(name, far) {
+  const key = name + (far ? 1 : 0); if (_mc[key]) return _mc[key]; const [bb, p, q, idx] = MODELS[name][far ? 1 : 0] || MODELS[name][0], P = new Uint16Array(b64(p).buffer), Q = b64(q), I = new Uint16Array(b64(idx).buffer), n = P.length / 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), rm = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = bb[k] + P[i * 3 + k] / 65535 * (bb[k + 3] - bb[k]); nor[i * 3 + k] = Q[i * 10 + k] / 127.5 - 1; const c = Q[i * 10 + 3 + k] / 255; col[i * 3 + k] = c * c; } rm[i * 4] = Q[i * 10 + 6] / 255; rm[i * 4 + 1] = Q[i * 10 + 7] / 255; rm[i * 4 + 2] = Q[i * 10 + 8] / 255 * 6; rm[i * 4 + 3] = Q[i * 10 + 9] / 255; }
+  const g = new THREE.BufferGeometry(); for (const [k, a, c] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['rm', rm, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, c)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return _mc[key] = g;
+}
+/* 같은 모델을 다른 색으로. swap: [[원래 색, 새 색], ...] (구석 음영으로 어두워진 만큼은 유지) */
+function recolor(g, swap) {
+  const o = g.clone(), c = o.attributes.color.array, S = swap.map(([a, b]) => { a = lin(a); return [a, hypot(...a), lin(b)]; });
+  for (let i = 0; i < c.length; i += 3) { const l = hypot(c[i], c[i + 1], c[i + 2]); if (l < .002) continue; for (const [a, al, b] of S) if ((c[i] * a[0] + c[i + 1] * a[1] + c[i + 2] * a[2]) / (l * al) > .992) { const k = l / al; c[i] = b[0] * k; c[i + 1] = b[1] * k; c[i + 2] = b[2] * k; break; } }
+  return o;
+}
