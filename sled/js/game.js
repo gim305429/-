@@ -14,10 +14,10 @@ const camS = { u: 0, h: 0, yaw: 0, roll: 0, k: 0, sh: 0, dip: 0, dipv: 0 };
 /* ---------- 장애물 배치: 항상 지나갈 수 있는 길(safe)을 먼저 정하고 나머지를 채운다 ---------- */
 const GEN = { act: [], rows: [], next: 0, safe: 0, last: '', q: [], R: Math.random };
 /* 멀티에서는 기기마다 같은 배치가 나와야 하므로, 자리만 먼저 정하고 모델은 가까워졌을 때 끼운다 */
-const free = k => MP.on || pool[k].find(g => !g.visible), take = k => { const g = pool[k].find(g => !g.visible) || growPool(k); g.visible = true; g.rotation.set(0, 0, 0); g.scale.setScalar(1); if (g.beam) g.beam.visible = g.spot.visible = true; return g; };
-function put(k, s, u, o = {}) { if (!free(k)) return null; const g = MP.on ? null : take(k), a = { k, g, s, u, u0: u, t: 0, ph: GEN.R() * 6.28, rot: o.rot === undefined ? 0 : o.rot, ...o }; GEN.act.push(a); return a; }
+const free = k => MP.on || pool[k].find(g => !g.visible), take = k => { const g = pool[k].find(g => !g.visible) || growPool(k); g.visible = true; g.rotation.set(0, 0, 0); g.scale.setScalar(1); if (g.beam) g.beam.visible = g.spot.visible = true; for (const m of g.bases) m.visible = true; return g; };
+function put(k, s, u, o = {}) { if (!free(k)) return null; const g = MP.on ? null : take(k), id = GEN.n = (GEN.n || 0) + 1, a = { k, g, id, gone: MP.on && MP.gone.has(id), s, u, u0: u, t: 0, ph: GEN.R() * 6.28, rot: o.rot === undefined ? 0 : o.rot, ...o }; GEN.act.push(a); return a; }
 function resetGen() {
-  for (const a of GEN.act) if (a.g) a.g.visible = false; GEN.act.length = 0; GEN.rows = [[62, 0, 3], [104, -3, 2.5], [146, 3, 2.5], [186, -3, 2.5]]; GEN.safe = 0; GEN.last = ''; GEN.q.length = 0; if (STG.space) return resetSpaceGen();
+  for (const a of GEN.act) if (a.g) a.g.visible = false; GEN.act.length = 0; GEN.rows = [[62, 0, 3], [104, -3, 2.5], [146, 3, 2.5], [186, -3, 2.5]]; GEN.safe = 0; GEN.n = 0; GEN.last = ''; GEN.q.length = 0; if (STG.space) return resetSpaceGen();
   if (MP.on) { GEN.rows = []; GEN.next = 132; GEN.open = { '-1': 0, 1: 0 }; return; }                   // 멀티는 넷이 자리를 잡을 때까지 비워 둔다
   put('dance', 62, -5.6); put('dance', 62, 5.6); put('fish', 104, 4.4, { rot: -.5 }); put('fish', 108, 8.3, { rot: .35 }); put('piano', 146, -5.2, { rot: -.45 }); put('tub', 186, 3.4, { rot: .3 }); put('dance', 190, -8.6);
   put('dance', 126, 10.9); put('fish', 150, 10.7, { rot: -.3 }); put('dance', 120, -10.9); put('fish', 172, -10.7, { rot: .3 }); put('dance', 206, 10.9); GEN.next = 232; GEN.safe = -3; GEN.open = { '-1': 0, 1: 0 };
@@ -48,19 +48,22 @@ function spawnRow(s) {
   }
   /* 가장자리에 붙어 가는 길이 연달아 비지 않게 막는다 */
   for (const sd of [-1, 1]) { const u = sd * STG.lim, shut = GEN.act.slice(n0).some(a => !TYPES[a.k].move && TYPES[a.k].cols.some(c => abs(a.u + c[0] - u) < c[2] + STG.hw)); if (shut) GEN.open[sd] = 0; else if (++GEN.open[sd] > 1 || r() < .55) { const k = STG.space ? 'crys' : free('dance') && r() < .6 ? 'dance' : 'fish'; if (put(k, s + (r() - .5) * 2, sd * (k === 'dance' ? 10.95 : k === 'fish' ? 10.75 : 10.85), { rot: (r() - .5) * .6 })) GEN.open[sd] = 0; } }
-  GEN.rows.push([s, S, half]); if (GEN.rows.length > 60) GEN.rows.splice(0, 20); GEN.next = s + gap + extra;
+  GEN.rows.push([s, S, half]); if (GEN.rows.length > 60 && !(MP.on && GEN.rows[20][0] > MP.minS)) GEN.rows.splice(0, 20); GEN.next = s + gap + extra;
 }
+/* 움직이는 장애물이 지금 있는 자리 */
+function moverU(a) { const A = a.hi - a.lo; if (a.k === 'penguin') { const w = max(.1, A), q = (a.t * a.w + a.ph) % (w * 2); return a.lo + (q < w ? q : w * 2 - q); } return (a.lo + a.hi) / 2 + sin(a.t * a.w + a.ph) * A / 2; }
 function updateThings(dt, t) {
   for (let i = GEN.act.length - 1; i >= 0; i--) {
     const a = GEN.act[i], T = TYPES[a.k]; let g = a.g; if (a.s < (MP.on ? min(F.s, MP.minS) : F.s) - 16 && !a.hold) { if (g) g.visible = false; GEN.act.splice(i, 1); continue; }
-    if (a.s > F.s + 480) { if (g) g.visible = MP.on; continue; } if (!g) g = a.g = take(a.k); g.visible = true; { const lo = a.s - F.s > 60; for (const m of g.lods) m.geometry = lo ? m.lo : m.hi; } a.t = MP.on ? max(0, MP.T) : a.t + dt; let ry = a.rot, rz = 0, lift = 0;
+    if (MP.on) { a.t = max(0, MP.T); if (T.move && !a.fly) a.u = moverU(a); if (a.fly && (a.fly.t += dt) > (a.fly.k ? 1.6 : 3) || a.gone && !a.fly || a.s > F.s + 480 || a.s < F.s - 24) { if (g) { g.visible = false; a.g = null; } continue; } }          // 안 보이는 곳은 자리만 계산하고 모델은 돌려준다
+    else if (a.s > F.s + 480) { if (g) g.visible = false; continue; } if (!g) g = a.g = take(a.k); g.visible = true; { const lo = a.s - F.s > 60; for (const m of g.lods) m.geometry = lo ? m.lo : m.hi; } if (!MP.on) a.t += dt; let ry = a.rot, rz = 0, lift = 0;
     if (T.space) [ry, rz] = spaceThing(a, g, dt, t);
     else if (a.k === 'penguin') { const span = max(.1, a.hi - a.lo), q = (a.t * a.w + a.ph) % (span * 2), f = q < span ? q : span * 2 - q; if (!a.fly) { a.u = a.lo + f; ry = (q < span ? 1 : -1) * HX; g.body.rotation.z = sin(a.t * 9 + a.ph * 5) * .17; g.body.position.y = abs(sin(a.t * 9 + a.ph * 5)) * .05; } }
     else if (a.k === 'duck') { const m = (a.lo + a.hi) / 2, A = (a.hi - a.lo) / 2; a.u = m + sin(a.t * a.w + a.ph) * A; ry = sin(a.t * a.w + a.ph + 1.2) * .55; rz = cos(a.t * a.w + a.ph) * -.12; g.body.scale.set(1.45, 1.45 * (1 + sin(a.t * 6) * .018), 1.45); if (F.s > a.s - 110 && Math.random() < dt * 22) spray(a.s + rnd(-.6, .6), a.u + rnd(-1, 1), .15, 1); }
     else if (a.k === 'ufo') { const m = (a.lo + a.hi) / 2, A = (a.hi - a.lo) / 2; if (!a.hold) a.u = m + sin(a.t * a.w + a.ph) * A; g.ship.rotation.set(sin(t * 1.3) * .05, 0, -cos(a.t * a.w + a.ph) * .12); g.lights.rotation.y = t * 1.6; g.ship.position.y = 8 + sin(t * 1.7) * .16 + (a.up || 0); g.cow.position.set(sin(t * .8) * .25, 3.3 + sin(t * 1.1) * .5 + (a.hold ? min(3.6, G.ct * 2.6) : 0), cos(t * .7) * .2); g.cow.visible = !(a.hold && G.ct > 1.5); g.cow.rotation.set(t * .5, t * .7, .4); if (!a.hold && F.s > a.s - 120 && Math.random() < dt * 40) { const q = rnd(0, 6.28), rr = rnd(.6, 1.9), p = locate(a.s + sin(q) * rr, a.u + cos(q) * rr); puff(p.x, p.y + .1, p.z, -cos(q) * .6, rnd(1.5, 4), sin(q) * .6, 1.6, .12, .3, .5, 0, .2); } }
     else if (a.k === 'ball') { if (P.s > a.s0 - a.D * 2.3 && G.mode === 'play') a.run = min(1, a.run + dt * .8); const vb = a.s < a.s0 + a.D ? a.run * P.v * .3 : 0; a.s += vb * dt; const u0 = a.u; a.u = (a.lo + a.hi) / 2 + sin(a.t * a.w + a.ph) * (a.hi - a.lo) / 2; g.body.rotateOnWorldAxis(V3(-1, 0, 0), vb * dt / 1.6); g.body.rotateOnWorldAxis(V3(0, 0, -1), (a.u - u0) / 1.6); if (a.run > .2 && Math.random() < dt * 45) spray(a.s, a.u + rnd(-.9, .9), .5, 1.2); }
     const x = cx(a.s) + a.u, y = gy(x, a.s); if (!a.fly) g.position.set(x, y + lift, -(a.s - O.s));
-    if (a.fly) { a.fly.v.y -= STG.g * dt; a.fly.p.addScaledVector(a.fly.v, dt); g.position.set(a.fly.p.x, max(y, a.fly.p.y + SL * O.s), -(a.fly.p.z - O.s)); g.rotation.x += dt * 9; g.rotation.z += dt * 5; continue; }
+    if (a.fly) { a.fly.v.y -= STG.g * dt; a.fly.p.addScaledVector(a.fly.v, dt); g.position.set(a.fly.p.x, max(gy(a.fly.p.x, a.fly.p.z), a.fly.p.y + SL * O.s), -(a.fly.p.z - O.s)); g.rotation.x += dt * (a.fly.k ? -9 : 9); g.rotation.z += dt * 5; if (a.fly.k) g.scale.setScalar(max(.3, 1 - a.fly.t * .5)); continue; }
     const up = a.k === 'penguin' || a.k === 'ufo' || a.k === 'ball'; if (up) g.rotation.set(0, ry, rz);
     else { const n = T.ramp ? _n.set(0, 1, (Hrel(x, a.s + 7) - Hrel(x, a.s)) / 7 - SL).normalize() : normalAt(x, a.s, 1, _n); g.quaternion.setFromUnitVectors(_y, n); g.rotateY(ry); g.rotateZ(rz); if (g.tilt) g.body.rotation.x = Math.atan(SL) * g.tilt * cos(ry); }
     if ((a.k === 'fish' || a.k === 'tub') && a.s - F.s < 70 && Math.random() < dt * (a.k === 'tub' ? 7 : 4)) puff(x + rnd(-.6, .6), y + (a.k === 'tub' ? 1.15 : 2.6), g.position.z + rnd(-.3, .3), rnd(-.2, .5), rnd(.7, 1.3), rnd(-.2, .2), 2.4, .3, 1.7, .17, 0, .5);
@@ -71,7 +74,7 @@ const locate = (s, u) => { const x = cx(s) + u; return { x, y: gy(x, s), z: -(s 
 function spray(s, u, h, k) { const p = locate(s, u); puff(p.x, p.y + h * .3, p.z, rnd(-1, 1) * k, rnd(.5, 2) * k, rnd(-1, 1) * k, rnd(.5, 1), .2 * k, 1.1 * k, .4); }
 
 /* ---------- 썰매 물리. p는 나(P)일 수도, AI일 수도 있다 ---------- */
-function resetPlayer(p = P, u = 0) { Object.assign(p, { s: 0, u, v: 0, vu: 0, st: 0, vy: 0, air: 0, airS: 0, jump: 0, pitch: 0, roll: 0, yaw: 0, near: 0, top: 0, mile: 500, dead: null, body: null, mul: 1, stun: 0, kickT: 9, cd: 0, by: null, byT: -9, hitT: -9 }); p.y = p.gr = ground(0, u); }
+function resetPlayer(p = P, u = 0) { Object.assign(p, { s: 0, u, v: 0, vu: 0, st: 0, vy: 0, air: 0, airS: 0, jump: 0, pitch: 0, roll: 0, yaw: 0, near: 0, top: 0, mile: 500, dead: null, body: null, mul: 1, stun: 0, kickT: 9, cd: 0, by: null, byT: -9, hitT: -9, bst: 0, inv: 0, hold: 0, gz: 0, stk: 0, smash: 0 }); p.y = p.gr = ground(0, u); }
 const ramps = () => GEN.act.filter(a => TYPES[a.k].ramp);
 function ground(s, u, rp) { const h = Hrel(cx(s) + u, s) - SL * s; if (rp) for (const a of rp) { const q = rampY(u - a.u, s - a.s); if (q) return h + q; } return h; }
 function stepPlayer(p, st, dt, rp) {
@@ -89,10 +92,10 @@ function stepPlayer(p, st, dt, rp) {
 /* 부딪힌 장애물을 돌려준다. 나일 때는 아슬아슬하게 스친 것도 센다 */
 function checkHit(p) {
   const h = p.y - ground(p.s, p.u), me = p === P;
-  for (const a of GEN.act) { const T = TYPES[a.k]; if (T.ramp || abs(a.s - p.s) > 5) continue;
+  for (const a of GEN.act) { const T = TYPES[a.k]; if (T.ramp || a.gone || abs(a.s - p.s) > 5) continue;
     const c = cos(a.rot * (T.move ? 0 : 1)), s = sin(a.rot * (T.move ? 0 : 1)); let gap = 9;
     for (const [lx, lz, r, top] of T.cols) { const ox = a.u + lx * c + lz * s, os = a.s - (lz * c - lx * s), du = abs(ox - p.u) - STG.hw, ds = max(0, abs(os - p.s) - .55); gap = min(gap, du - r); if (h < top && du < r && du * abs(du) + ds * ds < r * r) return a; }
-    if (me && !a.passed && p.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k.endsWith('pen') + (a.k === 'penguin') && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin' || a.k === 'spen') G.pn = G.t; p.near++; if (!MP.on) pop(T.near); SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
+    if (me && !a.passed && p.s > a.s + .8) { a.passed = 1; if (gap < 1.15 && h < 2 && !(a.k.endsWith('pen') + (a.k === 'penguin') && G.t - (G.pn || 0) < 1)) { if (a.k === 'penguin' || a.k === 'spen') G.pn = G.t; p.near++; if (!MP.on) pop(T.near); else if (MP.rule && p.stk < 2) { p.gz += .12; pop('아슬아슬', 1); } SFX.near(a.k); camS.sh = max(camS.sh, .35); } }
   }
   return null;
 }
@@ -105,7 +108,7 @@ function throwRig(r, p, k, a) {
   poseKick(r, 9); world.attach(r.rider); world.attach(veh); const b = mk(r.rider, .5, .34, (k === 'ufo' ? 13 : 5.5) + min(6, v * .09), 6, 1); b.w.x = -7; BODY.list.push(b, mk(veh, .25, SOFT[k] ? .22 : .12, 4 + min(5, v * .07), 9, 0)); p.body = b;
   const h = r.g.position, near = p === P ? 1 : .4; for (let i = 0; i < 70 * near; i++) puff(h.x + rnd(-.7, .7), h.y + rnd(.1, 1), h.z + rnd(-1.4, .4), rnd(-7, 7), rnd(1, 9), rnd(-11, 3) - v * .12, rnd(.5, 1.25), rnd(.25, .6), rnd(1.3, 3), .6, 0, 1.7);
   for (let i = 0; i < 150 * near; i++) puff(h.x, h.y + .5, h.z, rnd(-8, 8), rnd(2, 11), rnd(-14, 4), rnd(.7, 1.6), .05, .035, 1, 1, .4);
-  if (a && a.g && (k === 'penguin' || k === 'spen')) a.fly = { p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
+  if (a && a.g && (k === 'penguin' || k === 'spen')) a.fly = { t: 0, p: V3(a.g.position.x, a.g.position.y - SL * O.s + .3, a.s), v: V3(rnd(-3, 3), 8, v * .5) };
 }
 /* 날아간 썰매와 사람을 다시 태운다 */
 function seatRig(r) { r.g.add(r.sled, r.rider); const o3 = [r.sled, r.rider]; if (r === ME && SP.ready) { r.g.add(SP.ship); o3.push(SP.ship); } for (const o of o3) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); } r.g.scale.setScalar(1); r.g.visible = true; poseKick(r, 9); }
@@ -163,7 +166,7 @@ function update(dt) {
     else if (P.dead === 'hole') { const c = G.ct; sdt = dt; P.u = damp(P.u, a.u, 5, dt); P.s = damp(P.s, a.s, 5, dt); P.y = damp(P.y, ground(P.s, P.u) + 1.3, 4, dt); hero.scale.setScalar(max(.001, 1 - c * .85)); if (c > 1.15) hero.visible = false; if (c > 1.9 && G.mode === 'crash') over(); }
     else { const n = 4; for (let i = 0; i < n; i++) stepBodies(sdt / n); if (G.ct > 1.7 && G.mode === 'crash') over(); }
   }
-  rebase(); while (GEN.next < F.s + 470 && G.mode !== 'load') spawnRow(GEN.next); if (STG.space) updateSpace(dt); else { updateChunks(F.s, false, dt); updateEdge(F.s); updateFence(F.s, dt); placeGate(); } updateThings(sdt, G.t);
+  rebase(); while (GEN.next < (MP.on ? max(F.s, MP.maxS) : F.s) + 470 && G.mode !== 'load') spawnRow(GEN.next); if (STG.space) updateSpace(dt); else { updateChunks(F.s, false, dt); updateEdge(F.s); updateFence(F.s, dt); placeGate(); } updateThings(sdt, G.t);
 
   /* 썰매 자세 */
   const rp = ramps(); if (!P.body) { if (!MP.on && (P.dead === 'ufo' || P.dead === 'hole')) { hero.position.set(cx(P.s) + P.u, P.y + SL * O.s, -(P.s - O.s)); hero.rotateY(dt * 5); hero.rotateX(dt * 2); } else poseRig(ME, P, sdt, rp); }
@@ -177,25 +180,25 @@ function update(dt) {
   } else if (F.air && !F.body) addTrail(F.s, x, 0);
   updatePuffs(sdt); updateTrail(F.s, x);
   let uf = 0; for (const a of GEN.act) if (a.k === 'ufo') uf = max(uf, sst(70, 8, abs(a.s - F.s))); if ((G.fc = (G.fc || 0) + 1) % 6 === 0) soundTick(G.mode === 'play' ? F.v * (STG.space ? .55 : 1) : G.mode === 'title' ? 2 : 4, min(1, abs(F.vu) / 9), F.air || F.body || G.mode !== 'play', G.mode === 'over' ? 0 : uf);
-  if (G.fc % 3 === 0 || dt > .025) { const d = fmt(F.s), v = floor(F.v * 3.6); if (d !== HUD.d) $('dist').textContent = HUD.d = d; if (v !== HUD.v) { $('spd').textContent = HUD.v = v; $('bar').firstChild.style.transform = `scaleX(${clamp(v / 300, 0, 1)})`; } }
+  if (G.fc % 3 === 0 || dt > .025) { const d = fmt(F.s), v = floor(F.v * F.mul * 3.6); if (d !== HUD.d) $('dist').textContent = HUD.d = d; if (v !== HUD.v) { $('spd').textContent = HUD.v = v; $('bar').firstChild.style.transform = `scaleX(${clamp(v / 300, 0, 1)})`; } }
   if (!STG.space) { G.day = (G.day0 || 0) + F.s / DAYLEN; setPhase(G.day); objMat.envMap = makeScarf.mat.envMap = EDGE.domeM.envMap = envs[env.night > .5 ? 3 : G.day % 1 < .1 || G.day % 1 > .93 ? 0 : G.day % 1 < .3 ? 1 : 2]; objMat.envMapIntensity = env.night > .5 ? 1.2 : .85; }
   updateCam(dt, x, y, z);
 }
 const RIGS = [], _nT = V3(), _look = V3(), _cp = V3(), _a = V3(), _b = V3();
 function updateCam(dt, x, y, z) {
-  const asp = cam.aspect, port = clamp((1.15 - asp) / .7, 0, 1), sp = clamp((F.v - 11) / 60, 0, 1), k = calm ? 0 : sp; camS.k = damp(camS.k, G.mode === 'title' ? 0 : 1, G.mode === 'title' ? 9 : 2.6, dt);
+  const asp = cam.aspect, port = clamp((1.15 - asp) / .7, 0, 1), sp = clamp((F.v - 11) / 60, 0, 1), k = calm ? 0 : sp, B = camS.b = damp(camS.b || 0, F.bst > 0 && !F.body && !calm ? 1 : 0, F.bst > 0 ? 7 : 3.5, dt); camS.k = damp(camS.k, G.mode === 'title' ? 0 : 1, G.mode === 'title' ? 9 : 2.6, dt);
   camS.dipv += (-camS.dip * 90 - camS.dipv * 11) * dt; camS.dip += camS.dipv * dt; camS.sh *= exp(-3.2 * dt);
   camS.u = damp(camS.u, F.u, lerp(5, 8, sp), dt); const hh = F.y + SL * F.s; camS.h = F.air || (!MP.on && P.dead === 'ufo') || P.dead === 'hole' ? damp(camS.h, hh, 5, dt) : damp(camS.h, hh, 11, dt);
   if (F.body) { const b = F.body, A = .35 + G.ct * .13, d = 5.6 + port * 1.5; _a.set(b.p.x + sin(A) * d, 0, -(b.p.z - O.s) + cos(A) * d); _a.y = max(b.p.y + SL * O.s + 1.9, gy(_a.x, -_a.z + O.s) + 1.3); cam.position.lerp(_a, 1 - exp(-(2.5 + G.ct * 2.5) * dt)); _look.lerp(_b.set(b.p.x, b.p.y + SL * O.s + .35, -(b.p.z - O.s)), 1 - exp(-7 * dt)); camS.roll = damp(camS.roll, 0, 3, dt); }
   else {
-    const back = 5.0 + port * 1.7 - k * .5 + (MP.on ? 1.1 : 0), cs = F.s - back, cu = camS.u * .96, up = 2.2 + port * .55 + (MP.on ? .45 : 0), tan = (cx(F.s + 6) - cx(F.s - 6)) / 12, cxp = cx(F.s) + cu - tan * back, ls = F.s + 15, lx = lerp(cx(ls), cx(F.s) + tan * 15, .35) + camS.u * .82;
+    const back = 5.0 + port * 1.7 - k * .5 + (MP.on ? 1.1 : 0) - B * .35, cs = F.s - back, cu = camS.u * .96, up = 2.2 + port * .55 + (MP.on ? .45 : 0), tan = (cx(F.s + 6) - cx(F.s - 6)) / 12, cxp = cx(F.s) + cu - tan * back, ls = F.s + 15, lx = lerp(cx(ls), cx(F.s) + tan * 15, .35) + camS.u * .82;
     _cp.set(cxp, camS.h - SL * (cs - O.s) + up, -(cs - O.s)); _look.set(lx, camS.h - SL * (ls - O.s) + 2.35 - port * .3 - (MP.on ? .25 : 0), -(ls - O.s));
     if ((!MP.on && P.dead === 'ufo')) { const q = min(1, G.ct * .7); _cp.y += q * 1.5; _cp.z += q * 4; _look.set(x, y + 1.5 + q, z); }
     if (camS.k < .999) { const e = camS.k * camS.k * (3 - 2 * camS.k), w = sin(G.t * .16) * .35, nar = sst(1.75, 1.15, asp), tx = lerp(lerp(-1.75, -1.0, nar), .75, port); _a.set(x + tx + w * .6, y + 1.42 + port * .6, z + 3.3 + nar * .5 + port * 1.5); _b.set(x + lerp(-.6, .35, port) + w * .3, y - 2.35 - port * .9, z - 12); _cp.lerpVectors(_a, _cp, e); _look.lerpVectors(_b, _look, e); }
     _cp.y = max(_cp.y, gy(_cp.x, -_cp.z + O.s) + .75); cam.position.copy(_cp); camS.roll = damp(camS.roll, -F.vu * .0052 * (calm ? 0 : 1), 6, dt);
   }
-  const j = (camS.sh * .09 + k * k * .022 * (F.air ? .3 : 1)) * (calm ? 0 : 1); cam.position.y += camS.dip * .35; cam.up.set(sin(camS.roll), cos(camS.roll), 0); cam.lookAt(_look.x + (nz1(G.t * 19, 1)) * j, _look.y + nz1(G.t * 21, 2) * j, _look.z); cam.position.x += nz1(G.t * 23, 4) * j * .5; cam.position.y += nz1(G.t * 25, 5) * j * .5;
-  const f = lerp(56, 78, k) + port * 15 - (1 - camS.k) * 8; if (abs(cam.fov - f) > .01) { cam.fov = f; cam.updateProjectionMatrix(); }
+  const j = (camS.sh * .09 + k * k * .022 * (F.air ? .3 : 1) + B * .012) * (calm ? 0 : 1); cam.position.y += camS.dip * .35; cam.up.set(sin(camS.roll), cos(camS.roll), 0); cam.lookAt(_look.x + (nz1(G.t * 19, 1)) * j, _look.y + nz1(G.t * 21, 2) * j, _look.z); cam.position.x += nz1(G.t * 23, 4) * j * .5; cam.position.y += nz1(G.t * 25, 5) * j * .5;
+  const f = lerp(56, 78, k) + port * 15 - (1 - camS.k) * 8 + B * 13; if (abs(cam.fov - f) > .01) { cam.fov = f; cam.updateProjectionMatrix(); }
 }
 const FR = new THREE.Frustum(), _pv = new THREE.Matrix4(), _lc = V3(), _o = V3(), _w = V3(), _qi = new THREE.Quaternion(), _S = new THREE.Vector2(), _Y = V3(0, 1, 0);
 function draw(dt) {
@@ -207,9 +210,9 @@ function draw(dt) {
   if (!STG.space) updateForest(cs, cam.position.x, G.lod * G.lod, FR.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)));
   for (const r of RIGS) for (const [q, m] of r.prox) q.visible = r.g.visible && m.visible; if (SP.shp) SP.shp.visible = hero.visible && STG.space; for (const g of POOLALL) for (const p of g.prox) p[0].visible = g.visible && p[1].visible;
   { const hx = cx(F.s) + F.u, hy = F.y + SL * O.s, hz = -(F.s - O.s); lamp.position.set(hx, hy + 2.6, hz + 1.5); lamp.target.position.set(cx(F.s + 26) * .5 + hx * .5, Yo(F.s + 26) + camS.h + .4, -(F.s + 26 - O.s)); lamp.target.updateMatrixWorld(); }
-  const vc = G.mode === 'play' && !F.body ? F.v : 0; FALL.off = FALL.off || V3(); FALL.off.x += .9 * dt; FALL.off.y += 1.6 * dt; const B = FALL.u.uBox.value, yy = cam.position.y - SL * O.s, md = (q, m) => ((q % m) + m) % m; FALL.u.uOff.value.set(md(cam.position.x + FALL.off.x, B.x), md(yy + FALL.off.y, B.y), md(-cs, B.z)); FALL.u.uVel.value.set(-.9, -1.6 + SL * vc, vc); FALL.u.uShut.value = calm ? .004 : .016;
+  const vc = G.mode === 'play' && !F.body ? F.v * F.mul : 0; FALL.off = FALL.off || V3(); FALL.off.x += .9 * dt; FALL.off.y += 1.6 * dt; const B = FALL.u.uBox.value, yy = cam.position.y - SL * O.s, md = (q, m) => ((q % m) + m) % m; FALL.u.uOff.value.set(md(cam.position.x + FALL.off.x, B.x), md(yy + FALL.off.y, B.y), md(-cs, B.z)); FALL.u.uVel.value.set(-.9, -1.6 + SL * vc, vc); FALL.u.uShut.value = calm ? .004 : .016;
   const sp = _o.copy(env.dir).multiplyScalar(1000).applyQuaternion(_qi.copy(cam.quaternion).invert()), fr = sp.z < 0; sp.applyMatrix4(cam.projectionMatrix); _S.set(sp.x * .5 + .5, sp.y * .5 + .5); const vis = fr ? sst(1.5, .8, max(abs(sp.x), abs(sp.y) * .8)) * clamp(sunLight.intensity / 6, 0, 1) * (1 - env.night) : 0;
-  const C = post.mC.uniforms; C.ex.value = env.exp; C.mb.value = calm ? 0 : clamp((F.v - 16) / 60, 0, 1) * (G.mode === 'play' && !F.body ? .13 : 0) * G.mbk; C.tm.value = G.t % 10; C.flash.value = G.flash; _w.copy(_look).project(cam); C.vp.value.set(clamp(_w.x * .5 + .5, .2, .8), clamp(_w.y * .5 + .56, .3, .8));
+  const C = post.mC.uniforms; C.ex.value = env.exp; C.mb.value = calm ? 0 : clamp((F.v - 16) / 60, 0, 1) * (G.mode === 'play' && !F.body ? .13 : 0) * G.mbk + (camS.b || 0) * .075 * G.mbk; C.tm.value = G.t % 10; C.flash.value = G.flash; _w.copy(_look).project(cam); C.vp.value.set(clamp(_w.x * .5 + .5, .2, .8), clamp(_w.y * .5 + .56, .3, .8));
   PUFF.px.value = post.h * .5 / Math.tan(cam.fov * PI / 360);
   R3.setRenderTarget(post.main); R3.clear(true, true, true); R3.properties.get(post.main).__ignoreDepthValues = true; R3.render(world, cam); post.render(_S, vis * .62);
 }

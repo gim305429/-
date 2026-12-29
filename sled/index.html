@@ -55,7 +55,19 @@ body[data-ctl=btn] #hud:not(.hide)~#tools{bottom:auto;top:124px}
 .kb:active{transform:scale(.93)}
 #kg{display:flex;align-items:center;gap:9px;padding:8px 14px 10px 9px;position:relative;font-weight:700;overflow:hidden}
 #kg b{min-width:32px;padding:0 8px;height:32px;line-height:32px;text-align:center;border-radius:6px;background:#fff;color:var(--ink);font-weight:800}
-#kg u{position:absolute;inset:auto 0 0;height:4px;background:#2b435d}#kg u i{display:block;height:100%;background:#ff5a2b;transform-origin:0 0;transform:scaleX(var(--c))}
+#kg s{position:absolute;inset:auto 0 0;height:4px;background:#2b435d}#kg s i{display:block;height:100%;background:#ff5a2b;transform-origin:0 0;transform:scaleX(var(--c))}
+/* 부스터전: 저장 칸 두 개와 순위표 */
+#kicks em{display:none}.race #kicks em{display:flex;gap:4px}#kicks em u{width:11px;height:20px;border-radius:4px;background:#2b435d;box-shadow:inset 0 0 0 1.5px #6f879f}
+#kicks[data-n="1"] em u:first-child,#kicks[data-n="2"] em u{background:#ffd21a;box-shadow:none}
+.race #kg{padding-right:12px;padding-bottom:13px}.race #kg s{height:7px}.race #kicks:not([data-n="0"]) #kg b{background:#ffd21a}
+.race .kb{padding-bottom:16px}.race .kb em{position:absolute;left:0;right:0;bottom:13px;justify-content:center}.race .kb em u{width:15px;height:9px;border-radius:3px}
+.race #kicks:not([data-n="0"]) .kb::after{box-shadow:inset 0 0 0 4px #ffd21a}
+#rank{display:none;position:fixed;left:16px;top:128px;margin:0;padding:0;list-style:none;width:148px;font-weight:700;font-size:15px;pointer-events:none}
+.race #hud:not(.hide)~#rank{display:block}
+#rank li{display:flex;justify-content:space-between;gap:8px;height:27px;line-height:27px;padding:0 9px;background:#0b1d31bf;box-shadow:inset 0 -2px 0 var(--c);margin-bottom:3px;border-radius:5px}
+#rank span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rank b{font:700 18px/27px var(--num);font-variant-numeric:tabular-nums;flex:none}
+#rank .me{background:#fff;color:var(--ink)}#rank .out{opacity:.55}#rank .out span{text-decoration:line-through}
+@media(max-height:480px){#rank{left:50%;top:14px;transform:translateX(-50%);width:min(330px,calc(100vw - 330px));display:none;grid-template-columns:1fr 1fr;gap:0 4px;font-size:13px}.race #hud:not(.hide)~#rank{display:grid}#rank li{height:23px;line-height:23px;padding:0 7px}#rank b{font-size:15px;line-height:23px}}
 body[data-ctl=btn] #kicks,body[data-ctl=drag] #kicks{justify-content:space-between}
 body[data-ctl=btn] #kicks{bottom:calc(36px + clamp(80px,22vw,100px));left:calc(18px + (clamp(92px,27vw,124px) - 78px)/2);right:calc(18px + (clamp(92px,27vw,124px) - 78px)/2)}
 body:not([data-ctl=pc]) .kb{display:block}body:not([data-ctl=pc]) #kg{display:none}
@@ -69,8 +81,8 @@ body:not([data-ctl=pc]) .kb{display:block}body:not([data-ctl=pc]) #kg{display:no
   <div class="plate right"><b id="spd">0</b><span>km/h</span><div id="bar"><i></i></div></div>
 </div>
 <div id="pad" aria-hidden="true"><i id="padL"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></i><i id="padR"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></i></div>
-<div id="tags" aria-hidden="true"></div>
-<div id="kicks"><button class="kb" data-kick aria-label="발차기"><i></i><span>발차기</span></button><div id="kg" class="plate"><b id="kgK">G</b><span>발차기</span><u><i></i></u></div><button class="kb" data-kick aria-label="발차기"><i></i><span>발차기</span></button></div>
+<ol id="rank" aria-hidden="true"></ol><div id="tags" aria-hidden="true"></div>
+<div id="kicks"><button class="kb" data-kick aria-label="발차기"><i></i><span>발차기</span><em><u></u><u></u></em></button><div id="kg" class="plate"><b id="kgK">G</b><span>발차기</span><em><u></u><u></u></em><s><i></i></s></div><button class="kb" data-kick aria-label="발차기"><i></i><span>발차기</span><em><u></u><u></u></em></button></div>
 <div id="pop" aria-live="polite"></div>
 
 <style>
@@ -144,7 +156,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
   <div id="sPc" class="box">
     <div class="kr"><span>왼쪽</span><button data-k="l0"></button><button data-k="l1"></button></div>
     <div class="kr"><span>오른쪽</span><button data-k="r0"></button><button data-k="r1"></button></div>
-    <div class="kr"><span>발차기</span><button data-k="k0"></button><button data-k="k1"></button></div>
+    <div class="kr"><span>발차기 부스터</span><button data-k="k0"></button><button data-k="k1"></button></div>
     <p id="kMsg" aria-live="polite"></p><button id="kRe" class="sub">처음 키로 되돌리기</button>
   </div>
   <div id="sTo" class="box" hidden>
@@ -179,8 +191,8 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
 .row .w{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .b{color:var(--soft);font-size:14px}
 .row .no::before{background:none;box-shadow:inset 0 0 0 2px #49637e}.row .no .w{color:#93a8bd;font-weight:500}
 .row li button{height:44px;padding:0 13px;border-radius:8px;background:#24405c;font-weight:700;font-size:15px}.row li button:hover{background:#2e4f70}
-#rmLv{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-top:12px;font-weight:700;color:var(--soft);font-size:15px}#rmLv .seg{grid-template-columns:repeat(3,1fr)}#rmLv .seg button{height:44px;font-size:15px}
-#rmRule{margin:12px 0 14px;font-size:15px;color:var(--soft);word-break:keep-all}
+.opt{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center;margin-top:10px;font-weight:700;color:var(--soft);font-size:15px}.opt .seg button{height:44px;font-size:16px}#rmLv .seg{grid-template-columns:repeat(3,1fr)}#mp .seg button:disabled{opacity:1}#mp .seg button:disabled:not([aria-checked=true]){opacity:.4}
+#rmRule{margin:12px 0 14px;min-height:45px;font-size:15px;color:var(--soft);word-break:keep-all}
 #eT{font-size:44px;margin-bottom:14px}
 #eL li{grid-template-columns:22px 16px minmax(0,1fr) auto auto}#eL li::before{order:1}#eL li>*{order:2}#eL .n{order:0;font:700 26px/1 var(--num);text-align:center}#eL .d{font:700 22px/1 var(--num);min-width:76px;text-align:right}
 #eL .me .w::after{content:"나";margin-left:7px;color:var(--soft);font-size:14px}
@@ -190,7 +202,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
 .row li{min-height:46px}.row li button{height:40px}#mp h2{margin-bottom:8px;font-size:24px}#eT{font-size:30px;margin-bottom:8px}#rmCode{font-size:40px}#mp #rmTop h2{font-size:17px}#rmTop{margin-bottom:8px}}
 @media(max-height:520px) and (min-width:600px){#mp .plate,#mpEnd .plate{width:min(740px,100%)}
 #mpHome:not([hidden]){display:grid;grid-template:"h h" "w n" "s n" "m x"/1fr 1fr;gap:10px 22px}#mpHome h2{grid-area:h;margin:0}#mpWho{grid-area:w}#mpNet,#mpOff{grid-area:n;margin:0;align-self:end}#mpHome>.alt{grid-area:s;margin:0}#mpHome .msg{grid-area:m;margin:0;align-self:center}#mpX{grid-area:x;margin:0}
-#mpRoom:not([hidden]),#mpEnd .plate{display:grid;grid-template:"t s" "l s"/1.15fr 1fr;gap:0 24px;align-content:start}#rmTop,#eT{grid-area:t}#rmL,#eL{grid-area:l}.side{grid-area:s;align-self:center}#rmLv{grid-template-columns:1fr;gap:6px;margin:0}#eL{align-self:start}}
+#mpRoom:not([hidden]),#mpEnd .plate{display:grid;grid-template:"t s" "l s"/1.15fr 1fr;gap:0 24px;align-content:start}#rmTop,#eT{grid-area:t}#rmL,#eL{grid-area:l}.side{grid-area:s;align-self:center}.opt:first-child{margin-top:0}#eL{align-self:start}}
 </style>
 <section id="mp" class="scr hide" role="dialog" aria-modal="true" aria-label="같이 타기"><div class="plate">
   <form id="mpF" autocomplete="off"><div id="mpHome"><h2>같이 타기</h2>
@@ -202,7 +214,8 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font:700 27px/1.15 var(--num)}
     <p id="mpMsg" class="msg" aria-live="polite"></p><button type="button" id="mpX" class="sub">돌아가기</button></div></form>
   <div id="mpRoom" hidden><div id="rmTop"><div><h2 id="rmH">방 코드</h2><b id="rmCode"></b></div><button id="rmLink" class="alt">초대 링크 복사</button></div>
     <ol id="rmL" class="row"></ol><div class="side">
-    <div id="rmLv"><span>AI 실력</span><div class="seg" role="radiogroup" aria-label="AI 실력"><button data-lv="0" role="radio">쉬움</button><button data-lv="1" role="radio">보통</button><button data-lv="2" role="radio">고수</button></div></div>
+    <div id="rmRl" class="opt"><span>룰</span><div class="seg" role="radiogroup" aria-label="룰"><button data-rl="0" role="radio">밀치기</button><button data-rl="1" role="radio">부스터</button></div></div>
+    <div id="rmLv" class="opt"><span>AI 실력</span><div class="seg" role="radiogroup" aria-label="AI 실력"><button data-lv="0" role="radio">쉬움</button><button data-lv="1" role="radio">보통</button><button data-lv="2" role="radio">고수</button></div></div>
     <p id="rmRule"></p><button id="rmGo" class="go">출발</button><p id="rmMsg" class="msg" aria-live="polite"></p><button id="rmOut" class="sub">나가기</button></div></div>
 </div></section>
 <section id="mpEnd" class="scr hide" role="dialog" aria-labelledby="eT"><div class="plate"><h2 id="eT"></h2><ol id="eL" class="row"></ol><div class="side"><p id="eMsg" aria-live="polite"></p><button id="eGo" class="go">한 판 더</button><button id="eRoom" class="sub">대기실로</button><button id="eOut" class="sub">나가기</button></div></div></section>

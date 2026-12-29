@@ -26,7 +26,7 @@ function showCtl() {
   $('kgK').textContent = keyName(CTL.keys.k[0]);
   for (const e of $('set').querySelectorAll('[data-k]')) { const [d, i] = e.dataset.k, on = CTL.wait === e.dataset.k; e.textContent = on ? '키 입력' : keyName(CTL.keys[d][i]); e.classList.toggle('wait', on); e.setAttribute('aria-label', `${KN[d]} 키 ${+i + 1}: ${on ? '원하는 키를 누르세요' : keyName(CTL.keys[d][i])}`); }
 }
-const keyMsg = (t, bad) => { $('kMsg').textContent = t || '바꿀 칸을 누르고 원하는 키를 누르세요. 발차기는 같이 탈 때만 써요.'; $('kMsg').classList.toggle('bad', !!bad); };
+const keyMsg = (t, bad) => { $('kMsg').textContent = t || '바꿀 칸을 누르고 원하는 키를 누르세요. 발차기와 부스터는 같이 탈 때만 써요.'; $('kMsg').classList.toggle('bad', !!bad); };
 function openSet(from) { if (G.mode === 'play' || G.mode === 'crash' || G.mode === 'load') return; CTL.open = true; CTL.from = from; CTL.wait = null; letGo(); keyMsg(); showCtl(); document.body.classList.add('setting'); $('set').classList.remove('hide'); setTimeout(() => CTL.open && $('set').querySelector('[aria-checked=true]')?.focus({ preventScroll: true }), 60); }
 function closeSet() { if (!CTL.open) return; CTL.open = false; CTL.wait = null; document.body.classList.remove('setting'); $('set').classList.add('hide'); showCtl(); if (G.mode === 'title') document.activeElement?.blur?.(); else setTimeout(() => CTL.from?.focus?.({ preventScroll: true }), 60); }
 /* 새 키 받기. 이미 쓰는 키면 두 칸을 맞바꾼다 */
@@ -41,7 +41,7 @@ function bindInput() {
   addEventListener('keydown', e => {
     if (MP.ui) { if (e.code === 'Escape' && MP.ui === 'home') $('mpX').click(); return; }
     if (CTL.open) { if (CTL.wait) { e.preventDefault(); if (!e.repeat) takeKey(e.code); } else if (e.code === 'Escape') closeSet(); return; }
-    const d = sideOfKey(e.code); if (d === 'k') { if (G.mode === 'play' && MP.on) { if (!e.repeat) kick(seat(MP.me)); e.preventDefault(); } if (G.mode === 'play' || !LOCKED[e.code]) return; } else if (d) { if (!e.repeat) secret(d); CTL.held.set(e.code, d); IN.drag = null; syncDir(); e.preventDefault(); return; } if (e.repeat) return;
+    const d = sideOfKey(e.code); if (d === 'k') { if (G.mode === 'play' && MP.on) { if (!e.repeat) act(seat(MP.me)); e.preventDefault(); } if (G.mode === 'play' || !LOCKED[e.code]) return; } else if (d) { if (!e.repeat) secret(d); CTL.held.set(e.code, d); IN.drag = null; syncDir(); e.preventDefault(); return; } if (e.repeat) return;
     if (e.code === 'KeyP' || e.code === 'Escape') pause(MP.on ? $('mpq').classList.contains('hide') : G.mode === 'play'); else if (e.code === 'KeyM') $('bS').click();
     else if ((e.code === 'Space' || e.code === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) { if (G.mode === 'title' || G.mode === 'over' && G.t - G.ot > .3) start(STG.space); else if (G.mode === 'pause') pause(false); }
   });
@@ -62,7 +62,7 @@ function bindInput() {
   $('go').onclick = () => start(false); $('again').onclick = () => start(STG.space); $('home').onclick = () => start(false); $('resume').onclick = () => pause(false); $('bP').onclick = () => pause(G.mode === 'play');
   const mute = () => { $('wv').setAttribute('d', SND.on ? 'M15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11' : 'M16 9.500l5 5M21 9.500l-5 5'); $('bS').setAttribute('aria-label', SND.on ? '소리 끄기' : '소리 켜기'); if (SND.g) SND.g.gain.value = SND.on ? .8 : 0; }; SND.on = store.get('mute') !== '1'; mute(); $('bS').onclick = () => { SND.on = !SND.on; store.set('mute', SND.on ? '0' : '1'); mute(); $('bS').blur(); };
 
-  for (const e of document.querySelectorAll('[data-kick]')) e.addEventListener('pointerdown', ev => { ev.preventDefault(); if (MP.on) kick(seat(MP.me)); });
+  for (const e of document.querySelectorAll('[data-kick]')) e.addEventListener('pointerdown', ev => { ev.preventDefault(); if (MP.on) act(seat(MP.me)); });
 
   /* 설정 창 */
   for (const e of document.querySelectorAll('[data-set]')) e.onclick = () => openSet(e); $('sOk').onclick = closeSet; $('kRe').onclick = () => { CTL.keys = key0(); CTL.wait = null; store.set('keys', JSON.stringify(CTL.keys)); keyMsg('처음 키로 되돌렸어요.'); showCtl(); };

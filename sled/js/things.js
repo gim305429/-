@@ -52,8 +52,8 @@ const TYPES = {
 const pool = {}, POOLALL = [], GEO = {};
 const MAKE = {};
 function growPool(k) {
-  const g = MAKE[k](pool[k].length); g.visible = false; g.kind = k; world.add(g); g.prox = []; g.lods = [];
-  g.traverse(m => { if (!m.isMesh) return; m.renderOrder = m.renderOrder || -1; if (m.lo) g.lods.push(m); if (m.castShadow) g.prox.push([castProxy(m, m.lo), m]); }); pool[k].push(g); POOLALL.push(g); return g;
+  const g = MAKE[k](pool[k].length); g.visible = false; g.kind = k; world.add(g); g.prox = []; g.lods = []; g.bases = [];
+  g.traverse(m => { if (!m.isMesh) return; m.renderOrder = m.renderOrder || -1; if (m.lo) g.lods.push(m); if (m.base) g.bases.push(m); if (m.castShadow) g.prox.push([castProxy(m, m.lo), m]); }); pool[k].push(g); POOLALL.push(g); return g;
 }
 function addPools(make) { for (const k in make) { MAKE[k] = make[k]; pool[k] = []; for (let i = 0; i < TYPES[k].n; i++) growPool(k); } }
 
@@ -65,8 +65,19 @@ const _suit = [], suitGeo = i => _suit[i] ||= [0, 1].map(f => i ? recolor(model(
 function makeRig(i) {
   const mk = (n, f) => { const m = new THREE.Mesh(n ? model(n) : suitGeo(i)[0], objMat); m.castShadow = m.receiveShadow = true; m.renderOrder = -3; return m; }, r = { g: new THREE.Group(), rider: new THREE.Group(), sled: mk('sled'), up: mk(), low: mk('riderLow'), kick: mk('riderKick'), scarf: makeScarf(), suit: i };
   r.kick.visible = false; r.scarf.renderOrder = -3; r.rider.add(r.up, r.low, r.kick, r.scarf); r.g.add(r.sled, r.rider); world.add(r.g);
-  r.prox = [[r.sled, model('sled', 1)], [r.up, suitGeo(i)[1]], [r.low, model('riderLow', 1)], [r.kick, model('riderKick', 1)], [r.scarf, null]].map(([m, lo]) => [castProxy(m, lo), m]); dressRig(r, i); return r;
+  r.prox = [[r.sled, model('sled', 1)], [r.up, suitGeo(i)[1]], [r.low, model('riderLow', 1)], [r.kick, model('riderKick', 1)], [r.scarf, null]].map(([m, lo]) => [castProxy(m, lo), m]); dressRig(r, i); addBooster(r); return r;
 }
+/* 부스터전에서 썰매 양옆에 다는 빨간 통과 불꽃 */
+function addBooster(r) {
+  const B = addBooster.k ||= (() => {
+    const can = [], fl = []; for (const d of [-1, 1]) { can.push(part(cylG(.085, .085, .52, 10), { p: [d * .4, .3, .5], r: [HX, 0, 0], c: '#c81e16', ro: .35, sn: .12 }), part(cylG(.088, .088, .07, 10), { p: [d * .4, .3, .42], r: [HX, 0, 0], c: '#f2c21a', ro: .5, sn: .1 }), part(cylG(.05, .078, .13, 10), { p: [d * .4, .3, .81], r: [HX, 0, 0], c: '#3a3f45', ro: .4, me: .7, sn: .05 })); }
+    const P = [], C = [], I = []; for (const d of [-1, 1]) for (const [R, L, c] of [[.105, 1.9, [5.5, 1.3, .16]], [.06, 1.15, [5, 4.200, 3]]]) { const b = P.length / 3; for (let j = 0; j < 3; j++) for (let i = 0; i <= 8; i++) { const a = i / 8 * 2 * PI, w = R * [.75, 1, 0][j], q = [1, .62, 0][j]; P.push(d * .4 + cos(a) * w, .3 + sin(a) * w, .86 + L * [0, .28, 1][j]); C.push(c[0] * q, c[1] * q, c[2] * q); } for (let j = 0; j < 2; j++) for (let i = 0; i < 8; i++) { const k = b + j * 9 + i; I.push(k, k + 1, k + 9, k + 1, k + 10, k + 9); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    return { can: merge(can), fl: g, m: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }) }; })();
+  r.can = new THREE.Mesh(B.can, objMat); r.can.receiveShadow = true; r.can.renderOrder = -3; r.fire = new THREE.Mesh(B.fl, B.m); r.fire.renderOrder = 7; r.can.visible = r.fire.visible = false; r.sled.add(r.can, r.fire);
+}
+/* k: 1 부스터, 0.4 꺼지는 중, 0 꺼짐 */
+function poseBooster(r, k) { r.fire.visible = k > 0; if (k > 0) { const z = k * rnd(.8, 1.15), w = .7 + k * .45; r.fire.scale.set(1, 1, z); r.fire.position.z = .86 * (1 - z); r.fire.material.opacity = 1; r.fire.position.y = rnd(-.006, .006) * w; } }
 function dressRig(r, i) { r.suit = i; r.up.geometry = suitGeo(i)[0]; r.scarf.dye(SUITS[i][3]); }
 function dropRig(r) { for (const [p] of r.prox) SH.remove(p); for (const o of [r.g, r.rider, r.sled]) o.removeFromParent(); r.scarf.geometry.dispose(); }
 /* 발차기: 0.08초에 뻗고 0.2초 버틴 뒤 접는다 */
@@ -76,7 +87,7 @@ async function buildThings(step) {
   const danceMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rm: 1, key: 'dance', vp: 'uniform float uTime;' + DANCE, vm: 'transformed=dance(transformed,modelMatrix[3].x*1.7);' });
   const danceDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); danceDepth.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;' + DANCE).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=dance(transformed,modelMatrix[3].x*1.7);'); };
   const drift = driftGeo(), dMat = snowMaterial(0), mesh = (g, m = objMat, lo) => { const x = new THREE.Mesh(g, m); x.castShadow = x.receiveShadow = true; if (lo) { x.hi = g; x.lo = lo; } return x; };
-  const base = (r, h) => { const m = mesh(drift, dMat); m.scale.set(r, h, r); m.castShadow = false; return m; }, G = {};
+  const base = (r, h) => { const m = mesh(drift, dMat); m.scale.set(r, h, r); m.castShadow = false; m.base = 1; return m; }, G = {};
   await step('붕어빵 굽는 중'); for (const k of ['fish', 'duck', 'piano', 'tub', 'ball', 'cow', 'ufo', 'ufoLight']) { G[k] = model(k); G[k + 'L'] = model(k, 1); } G.peng = [model('peng0'), model('peng1')]; G.pengL = [model('peng0', 1), model('peng1', 1)];
   const DC = [null, [['#e8231a', '#1c6fe0'], ['#ffd21f', '#ffffff']], [['#e8231a', '#ffc414'], ['#ffd21f', '#e8231a']]], dye3 = far => DC.map(c => c ? recolor(model('dance', far), c) : model('dance', far)); G.dance = dye3(0); G.danceL = dye3(1); G.ramp = rampGeo(); await step('펭귄 모으는 중');
   const beamM = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;varying vec3 n,e;void main(){v=uv;n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);e=p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec2 v;varying vec3 n,e;${GL_MIST}void main(){float f=pow(abs(dot(normalize(n),normalize(e))),1.6);float s=.65+.35*sin(v.y*46.+uTime*9.);float k=texture2D(uNz,vec2(v.x*3.,v.y*.6+uTime*.25)).r;gl_FragColor=vec4(vec3(.35,1.,.82)*f*s*(.45+k)*(.5+.75*v.y)*(1.-fogF(length(e))),.0);gl_FragColor.rgb*=.95;}` }); beamM.blending = THREE.CustomBlending; beamM.blendSrc = THREE.OneFactor; beamM.blendDst = THREE.OneFactor;
